@@ -50,6 +50,83 @@ enum WallpaperRegression {
                            "Displays": Object(), "Spaces": Object()])
     }
 
+    private static func splitDesktop(in root: URL, original: Data, linked: Data,
+                                     first: String, second: String) throws {
+        let fm = FileManager.default
+        let store = root.appendingPathComponent("Store/Index.plist")
+        let backups = root.appendingPathComponent("Original")
+        let backup = backups.appendingPathComponent("WallpaperSwitch.plist")
+        try fm.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: backups, withIntermediateDirectories: true)
+        // Simulate an existing installation, with a pre-split snapshot and an active linked Aerial.
+        try linked.write(to: store)
+        try encode(["original": original, "applied": linked]).write(to: backup)
+        let blue = root.appendingPathComponent("Blue sky.png")
+        let amber = root.appendingPathComponent("夕阳.png")
+        let bluePNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNw6bwJAAK7AacfapoWAAAAAElFTkSuQmCC"
+        let amberPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOYnmIEAALDAS6x9UjGAAAAAElFTkSuQmCC"
+        try Data(base64Encoded: bluePNG)!.write(to: blue)
+        try Data(base64Encoded: amberPNG)!.write(to: amber)
+        var failReload = false
+        let wall = WallpaperSwitch(backupDirectory: backups, root: root) {
+            if failReload { throw Failure.reloadFailed }
+        }
+        func verify(_ id: String, _ desktop: URL?, line: Int = #line) throws {
+            try check(wall.currentAssetID() == id, line)
+            try check(wall.referencedAssetIDs().contains(id), line)
+            let active = try wall.currentDesktopImage()
+            try check(active?.resolvingSymlinksInPath().path == desktop?.resolvingSymlinksInPath().path, line)
+        }
+
+        try verify(first, nil)
+        try wall.select(assetID: first, desktopImage: blue)
+        try verify(first, blue)
+        try wall.select(assetID: first, desktopImage: amber)
+        try verify(first, amber)
+        try wall.select(assetID: second)
+        try verify(second, nil)
+        try wall.select(assetID: second, desktopImage: blue)
+        try verify(second, blue)
+        try check(wall.referencedAssetIDs(includingOriginal: true).contains("shuffle-all-aerials"))
+        try wall.restore()
+        try check(!wall.hasBackup && Data(contentsOf: store) == original)
+        try verify("shuffle-all-aerials", nil)
+
+        // A failed initial split, image/video change or restore must keep both halves intact.
+        failReload = true
+        try expect(.reloadFailed) { try wall.select(assetID: first, desktopImage: blue) }
+        try check(!wall.hasBackup && Data(contentsOf: store) == original)
+        failReload = false
+        try wall.select(assetID: first, desktopImage: blue)
+        let active = try Data(contentsOf: store)
+        failReload = true
+        try expect(.reloadFailed) { try wall.select(assetID: second, desktopImage: amber) }
+        try check(Data(contentsOf: store) == active)
+        try verify(first, blue)
+        try expect(.reloadFailed) { try wall.restore() }
+        try check(wall.hasBackup && Data(contentsOf: store) == active)
+        try verify(first, blue)
+        failReload = false
+
+        // A second, independent writer changes only the desktop, keeping the same screen saver ID.
+        let otherRoot = root.appendingPathComponent("Other")
+        let otherStore = otherRoot.appendingPathComponent("Store/Index.plist")
+        try fm.createDirectory(at: otherStore.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try linked.write(to: otherStore)
+        let other = WallpaperSwitch(backupDirectory: otherRoot.appendingPathComponent("Original"), root: otherRoot) {}
+        try other.select(assetID: first, desktopImage: amber)
+        let manual = try Data(contentsOf: otherStore)
+        let backupBefore = try Data(contentsOf: backup)
+        try manual.write(to: store, options: .atomic)
+        try verify(first, amber)
+        try expect(.externalChange) { try wall.select(assetID: second, desktopImage: blue) }
+        try expect(.externalChange) { try wall.restore() }
+        try check(Data(contentsOf: store) == manual && Data(contentsOf: backup) == backupBefore)
+        try wall.restore(allowManualOverride: true)
+        try check(Data(contentsOf: store) == original && !wall.hasBackup)
+        print("PASS — legacy backups, split desktop, Aerial IDs, relinking, rollback and manual image changes")
+    }
+
     static func run(in root: URL) throws {
         let fm = FileManager.default
         let store = root.appendingPathComponent("Store/Index.plist")
@@ -73,6 +150,8 @@ enum WallpaperRegression {
         try wall.select(assetID: first)
         try check(wall.currentAssetID() == first && wall.hasBackup && callbacks == 1)
         let saved = try Data(contentsOf: store)
+        try splitDesktop(in: root.appendingPathComponent("Split"), original: before, linked: saved,
+                         first: first, second: second)
         try check(wall.referencedAssetIDs() == [first])
         try check(wall.referencedAssetIDs(includingOriginal: true) == [first, "shuffle-all-aerials"])
         try wall.select(assetID: first)

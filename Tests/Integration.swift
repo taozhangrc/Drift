@@ -70,6 +70,146 @@ enum Integration {
         try check(image.width == 960 && image.height == 540, "Unexpected preview size")
     }
 
+    private static func desktopChanges(_ initial: CollectionFile, engine: Engine, root: URL,
+                                       clip: Clip, apple: [String]) async throws -> CollectionFile {
+        let library = engine.library
+        let wall = engine.wallpaper
+        let index = root.appendingPathComponent("Store/Index.plist")
+        let images = DesktopImageStore(root: library.root)
+        let first = try await images.copy(from: clip.thumbnail)
+        let second = try await images.copy(from: clip.thumbnail)
+        let fixed = try await images.copy(from: clip.thumbnail)
+        let linked = try Data(contentsOf: index)
+        var plan = DesktopPlan()
+        plan.assign(first, to: apple[1])
+        var file = try engine.setDesktop(initial, plan: plan, currentID: clip.id)
+        try check(try Data(contentsOf: index) == linked, "Inactive video edit changed the wallpaper")
+        plan.assign(second, to: clip.id)
+        try mustReject("Stale active video") { try engine.setDesktop(file, plan: plan, currentID: apple[0]) }
+        try check(try library.load().desktop == file.desktop, "Stale edit changed the plan")
+        file = try engine.setDesktop(file, plan: plan, currentID: clip.id)
+        let split = try Data(contentsOf: index)
+        try check(split != linked, "Desktop not split from the Aerial")
+        let restarted = WallpaperSwitch(backupDirectory: library.backup, root: root, reload: {})
+        let reopened = Engine(library: Library(root: library.root), catalog: engine.catalog, wallpaper: restarted)
+        file = try reopened.library.load()
+        try check(file.desktop == plan, "Desktop plan did not survive restart")
+        try check(try restarted.currentAssetID() == clip.id && restarted.currentDesktopImage()?.lastPathComponent == second,
+                  "Native settings did not survive restart")
+        file = try reopened.setDesktop(file, plan: plan, currentID: clip.id)
+        try check(try Data(contentsOf: index) == split, "Unchanged picture was reapplied")
+
+        var missing = plan
+        missing.assign(UUID().uuidString + ".png", to: clip.id)
+        try mustReject("Unavailable active picture") { try engine.setDesktop(file, plan: missing, currentID: clip.id) }
+        var broken = file
+        broken.desktop = missing
+        try mustReject("Selecting a missing picture") {
+            try engine.choose(broken, id: clip.id, forRotation: false, explicit: true)
+        }
+        try check(try Data(contentsOf: index) == split && library.load().desktop == plan, "Failed edit changed state")
+
+        file = try reopened.choose(file, id: apple[1], forRotation: false, explicit: true)
+        try check(try wall.currentDesktopImage()?.lastPathComponent == first, "Wrong per-video picture")
+        file = try reopened.choose(file, id: apple[0], forRotation: false, explicit: true)
+        try check(try wall.currentDesktopImage() == nil && wall.currentAssetID() == apple[0],
+                  "A video without a picture must relink the desktop")
+        reopened.discardIfUnused(second)
+        try check(images.url(second) != nil, "Lost another video's saved picture")
+        plan.assign(fixed, to: nil)
+        file = try engine.setDesktop(file, plan: plan, currentID: apple[0])
+        file = try reopened.choose(file, id: clip.id, forRotation: false, explicit: true)
+        try check(try wall.currentDesktopImage()?.lastPathComponent == fixed, "Fixed image did not follow selection")
+        plan.mode = .system
+        file = try engine.setDesktop(file, plan: plan, currentID: clip.id)
+        try check(try wall.currentDesktopImage() == nil && images.url(fixed) != nil, "Disable lost the saved image")
+        plan.mode = .perVideo
+        file = try engine.setDesktop(file, plan: plan, currentID: clip.id)
+        try check(try wall.currentDesktopImage()?.lastPathComponent == second, "Re-enabling per-video failed")
+        plan.assign(nil, to: clip.id)
+        file = try engine.setDesktop(file, plan: plan, currentID: clip.id)
+        try check(try wall.currentDesktopImage() == nil && images.url(second) == nil, "Reset retained active image")
+        plan.assign(nil, to: nil)
+        file = try engine.setDesktop(file, plan: plan, currentID: clip.id)
+        try check(images.url(fixed) == nil && images.url(first) != nil, "Removed incorrect file")
+        print("PASS · persistent native desktop, inactive edits, picture modes, missing images and reset")
+        return file
+    }
+
+    private static func imageProtection(_ temp: URL, clip: Clip, apple: String) async throws {
+        let library = Library(root: temp.appendingPathComponent("Pictures"))
+        let images = DesktopImageStore(root: library.root)
+        let name = try await images.copy(from: clip.thumbnail)
+        guard let image = images.url(name) else { throw MixError("Missing fixture picture") }
+        let root = temp.appendingPathComponent("Protected")
+        let index = root.appendingPathComponent("Store/Index.plist")
+        try fm.createDirectory(at: index.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let linked = try WallpaperRegression.fixture()
+        try linked.write(to: index)
+        let seed = WallpaperSwitch(backupDirectory: root.appendingPathComponent("Seed"), root: root, reload: {})
+        try seed.select(assetID: apple, desktopImage: image)
+        let split = try Data(contentsOf: index)
+        let wall = WallpaperSwitch(backupDirectory: library.backup, root: root, reload: {})
+        let engine = Engine(library: library, catalog: AerialCatalog(root: root), wallpaper: wall)
+        try wall.select(assetID: apple)
+        try check(try wall.currentDesktopImage() == nil, "Expected a linked Aerial")
+        engine.discardIfUnused(name)
+        try check(images.url(name) != nil, "Deleted an image referenced by the original backup")
+        try wall.restore()
+        engine.discardIfUnused(name)
+        try check(images.url(name) != nil, "Deleted an image referenced by the desktop")
+
+        var external = try WallpaperRegression.decode(linked)
+        guard let group = try WallpaperRegression.decode(split)["AllSpacesAndDisplays"] as? [String: Any] else {
+            throw MixError("Missing split desktop group")
+        }
+        external["Displays"] = ["another-display": group]
+        try WallpaperRegression.encode(external).write(to: index, options: .atomic)
+        // An orphaned recording has no media directory. This tests removal without
+        // using the system Trash or touching any real library.
+        let orphan = Recording(id: UUID().uuidString, title: "Unused", fingerprint: "", added: Date())
+        var old = CollectionFile()
+        old.items = [orphan]
+        var plan = DesktopPlan()
+        plan.assign(name, to: orphan.id)
+        old.desktop = plan
+        try library.save(old)
+        let removed = try engine.remove(old, id: orphan.id)
+        try check(removed.desktop?.names.isEmpty == true && images.url(name) != nil,
+                  "Recording removal lost an image shown on another display")
+        try linked.write(to: index, options: .atomic)
+        engine.discardIfUnused(name)
+        try check(images.url(name) == nil, "Unreferenced image survived cleanup")
+        print("PASS · original backup, current desktop and independent display protect images")
+
+        // A nonempty directory at the JSON destination simulates a failed library
+        // commit even when the test process has elevated filesystem permissions.
+        let blocked = Library(root: temp.appendingPathComponent("Blocked"))
+        try fm.createDirectory(at: blocked.root.appendingPathComponent("Library.json/guard"),
+                               withIntermediateDirectories: true)
+        var refreshes = 0
+        let testWall = WallpaperSwitch(backupDirectory: blocked.backup, root: root, reload: { refreshes += 1 })
+        let failing = Engine(library: blocked, catalog: AerialCatalog(root: root), wallpaper: testWall)
+        let blockedImages = DesktopImageStore(root: blocked.root)
+        let candidate = try await blockedImages.copy(from: clip.thumbnail)
+        var pending = DesktopPlan()
+        pending.assign(candidate, to: nil)
+        try mustReject("Library write while changing the current picture") {
+            try failing.setDesktop(CollectionFile(), plan: pending, currentID: "shuffle-all-aerials")
+        }
+        try check(try refreshes >= 2 && !testWall.hasBackup && Data(contentsOf: index) == linked,
+                  "Failed picture commit did not roll back the native shuffle")
+        let previous = refreshes
+        try mustReject("Library write during video selection") {
+            try failing.choose(CollectionFile(), id: apple, forRotation: false, explicit: true)
+        }
+        try check(try refreshes >= previous + 2 && !testWall.hasBackup && Data(contentsOf: index) == linked,
+                  "Failed video commit did not roll back the native shuffle")
+        failing.discardIfUnused(candidate)
+        try check(blockedImages.url(candidate) != nil, "Unreadable library allowed unsafe deletion")
+        print("PASS · failed picture and video commits roll back native shuffle and backup")
+    }
+
     static func run(in temp: URL) async throws {
         let root = temp.appendingPathComponent("Wallpaper")
         let fixtureIndex = root.appendingPathComponent("Store/Index.plist")
@@ -145,6 +285,13 @@ enum Integration {
         try mustReject("Remove Apple video") { try engine.remove(file, id: apple[0]) }
         print("PASS · publish, choose single, protect active and Apple clips")
 
+        try await imageProtection(temp, clip: clip, apple: apple[0])
+        file = try await desktopChanges(file, engine: engine, root: root, clip: clip, apple: apple)
+        let imageStore = DesktopImageStore(root: library.root)
+        let userImage = try await imageStore.copy(from: clip.thumbnail)
+        var active = file.desktop ?? DesktopPlan()
+        active.assign(userImage, to: clip.id)
+        file = try engine.setDesktop(file, plan: active, currentID: clip.id)
         var one = Rotation()
         one.excluded = Set(apple)
         try mustReject("Rotation with one eligible item") {
@@ -159,6 +306,8 @@ enum Integration {
             file = try engine.choose(file, id: id, forRotation: true, explicit: i == 0, at: now)
             try check(id == (i.isMultiple(of: 2) ? apple[0] : clip.id), "Unexpected source or excluded clip")
             try check(try wallpaper.currentAssetID() == id, "Wallpaper selection not applied")
+            try check(try wallpaper.currentDesktopImage()?.lastPathComponent == (id == clip.id ? userImage : nil),
+                      "Scheduled selection did not apply the correct desktop picture")
             try check(try library.load().rotation.due == now.addingTimeInterval(43_200), "12-hour timing failed")
         }
         // Simulate an independent change in System Settings, then a scheduled tick.
@@ -171,13 +320,19 @@ enum Integration {
         try applied.write(to: fixtureIndex, options: .atomic)
         print("PASS · alternating groups, exclusions, 12-hour persistence, manual override")
 
-        let imageStore = DesktopImageStore(root: library.root)
-        let userImage = try await imageStore.copy(from: clip.thumbnail)
-        var active = DesktopPlan()
         active.assign(userImage, to: nil)
-        file.desktop = active
-        try library.save(file)
+        file = try engine.setDesktop(file, plan: active, currentID: clip.id)
         try check(try library.load().desktop == active, "Desktop plan persistence")
+        let failingWallpaper = WallpaperSwitch(backupDirectory: library.backup, root: root) {
+            throw WallpaperSwitch.Failure.reloadFailed
+        }
+        let brokenRestore = Engine(library: library, catalog: catalog, wallpaper: failingWallpaper)
+        let beforeRestore = try Data(contentsOf: fixtureIndex)
+        try mustReject("Restore with unavailable wallpaper service") { try brokenRestore.restore(file) }
+        try check(try wallpaper.hasBackup && Data(contentsOf: fixtureIndex) == beforeRestore &&
+                  library.load().desktop == active && library.load().published && fm.fileExists(atPath: installed.path),
+                  "Failed restore lost the live pair or the recovery point")
+        print("PASS · failed restore preserves desktop, Aerial, catalog and recovery point for retry")
         file = try engine.restore(file)
         try check(file.desktop?.mode == .system && imageStore.url(userImage) != nil, "Restore should disable but keep image")
         try check(!file.published && !file.rotation.enabled && !wallpaper.hasBackup, "Restore state incorrect")

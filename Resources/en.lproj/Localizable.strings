@@ -5,8 +5,7 @@
 
 "menu.busy" = "Drift is processing a video or updating your wallpaper. Wait for it to finish or cancel the import before quitting.";
 "menu.open" = "Open Drift";
-"menu.next" = "Next Wallpaper";
-"menu.useStill" = "Use Default Still Frame";
+"menu.next" = "Next Video";
 "menu.quit" = "Quit Drift";
 "menu.about" = "About Drift";
 "menu.options" = "Rotation Settings…";
@@ -53,12 +52,12 @@
 "gallery.noAerials" = "No Apple Aerials downloaded";
 "gallery.wallpaperSettings" = "Open Wallpaper Settings";
 "gallery.dropTypes" = "Drag a MOV, MP4, or M4V video here";
-"gallery.copyHint" = "Drift makes a copy for the Lock Screen and keeps your original.";
+"gallery.copyHint" = "Drift makes a copy for macOS and keeps your original video.";
 "gallery.choose" = "Choose Videos…";
 "gallery.exclude" = "Remove from Rotation";
 "gallery.include" = "Add to Rotation";
 "gallery.previewVideo" = "Preview Video";
-"gallery.resetFrame" = "Restore This Video’s Default Still Frame";
+"gallery.resetFrame" = "Reset This Video’s Desktop Image";
 "gallery.restoreAudio" = "Restore Audio from Original…";
 "gallery.reveal" = "Show Copy in Finder";
 "gallery.remove" = "Remove Copy…";
@@ -85,52 +84,52 @@
 "settings.alternate" = "Alternate Groups";
 "settings.shuffle" = "Shuffle All";
 "settings.alternateHint" = "Alternate between your videos and Apple Aerials. If you select only one group, Drift shuffles that group.";
-"settings.shuffleHint" = "Play selected videos in random order. Each video plays once before Drift reshuffles the list.";
+"settings.shuffleHint" = "Drift switches videos in random order. Each video is selected once before the list reshuffles.";
 "settings.login" = "Open Drift at Login";
-"settings.background" = "When rotation or a desktop image is active, closing the window keeps Drift in the menu bar. Quitting restores the system wallpaper.";
-"settings.sync" = "Sync with Wallpaper Settings";
-"settings.restore" = "Restore Original Wallpaper…";
+"settings.background" = "Only rotation keeps Drift in the menu bar when you close the window. Quitting stops rotation and keeps your wallpaper and screen saver.";
+"settings.sync" = "Sync Videos to Wallpaper Settings";
+"settings.restore" = "Undo Wallpaper and Screen Saver Changes…";
 "settings.deselect" = "Deselect All";
 
 "status.next" = "Next change  %@";
 "status.shuffle" = "System Aerial shuffle is on";
-"status.current" = "Current  %@";
+"status.current" = "Current video  %@";
 "status.unchanged" = "Keeping current wallpaper";
 "status.catalogError" = "Couldn’t load Apple Aerials. %@";
-"status.check" = "Rotation paused. Check your current wallpaper and selected videos.";
+"status.check" = "Rotation paused. Check your wallpaper, screen saver, and selected videos.";
 "status.tooFew" = "Rotation paused because fewer than two videos are available.";
-"status.paused" = "Rotation paused. Your current wallpaper will stay in place.";
+"status.paused" = "Rotation paused. Your wallpaper and screen saver will stay in place.";
 "status.loginError" = "Couldn’t change the login item. %@";
 "status.stopped" = "Rotation paused.";
 "status.cancel" = "Cancel";
 
-"picture.missing" = "Desktop image missing. Showing the system wallpaper.";
-"picture.restored" = "System still frame restored";
-"picture.modeChanged" = "Desktop image mode changed";
-"picture.fixedActive" = "Video reset. The shared desktop image is still in use.";
+"picture.restored" = "Desktop Image turned off";
+"picture.modeChanged" = "Desktop Image mode updated";
+"picture.fixedActive" = "Video reset. The shared image still applies.";
 "picture.reset" = "Default still frame restored";
 "picture.choose" = "Choose a Desktop Image for After Unlock";
 "picture.select" = "Choose Image";
 "picture.saving" = "Saving desktop image…";
-"picture.shared" = "Desktop image set for all videos";
+"picture.shared" = "Desktop image set for all videos in Drift";
 "picture.current" = "Desktop image updated for this video";
-"picture.saved" = "Saved. This image will appear when you use this video as your wallpaper.";
+"picture.saved" = "Saved. Apply this video in Drift to use its desktop image.";
+"picture.savedWhileFixed" = "Saved for this video. Switch to Per Video to use it.";
 
 "wallpaper.confirm" = "Set “%@” as your wallpaper?";
-"wallpaper.explain" = "Drift will save your original settings, refresh the macOS wallpaper service, and pause rotation. You can restore your original wallpaper in Drift settings.";
+"wallpaper.explain" = "Drift will back up your wallpaper and screen saver settings, refresh the macOS wallpaper service, and pause rotation. With a custom desktop image, the video plays as a separate screen saver. You can restore your settings in Drift.";
 "wallpaper.applied" = "Wallpaper set · %@";
 "wallpaper.selectTwo" = "Select at least two videos first.";
 "wallpaper.startMixed" = "Start mixed rotation?";
 "wallpaper.start" = "Start rotation?";
-"wallpaper.schedule" = "Drift will back up your settings, apply the first video now, and change your wallpaper every %@. Closing the window keeps Drift in the menu bar. Quitting stops rotation.";
+"wallpaper.schedule" = "Drift will back up your settings, apply the first video now, and switch videos every %@. Closing the window keeps Drift in the menu bar. Quitting stops rotation and keeps the current wallpaper and screen saver.";
 "wallpaper.advanced" = "Switched to the next video";
-"wallpaper.restoreBackup" = "Drift will pause rotation, restore your previous wallpaper, and remove the Drift category from Wallpaper settings. Your imported videos will stay in Drift.";
+"wallpaper.restoreBackup" = "Drift will pause rotation, restore your previous wallpaper and screen saver, and remove the Drift category from Wallpaper settings. Your imported videos will stay in Drift.";
 "wallpaper.unpublish" = "Drift will pause rotation and remove the Drift category from Wallpaper settings. Your imported videos will stay in Drift.";
-"wallpaper.restoreConfirm" = "Restore your original wallpaper?";
-"wallpaper.disableImages" = " Custom desktop images will be turned off, but Drift will keep the files.";
+"wallpaper.restoreConfirm" = "Undo Drift’s wallpaper and screen saver changes?";
+"wallpaper.disableImages" = " Drift will turn off Desktop Image and keep your saved images.";
 "wallpaper.restore" = "Restore";
-"wallpaper.restored" = "Original wallpaper restored";
-"wallpaper.synced" = "Synced with Wallpaper settings";
+"wallpaper.restored" = "Wallpaper and screen saver changes undone";
+"wallpaper.synced" = "Videos synced to Wallpaper settings";
 "wallpaper.removeConfirm" = "Remove “%@” from Drift?";
 "wallpaper.removeEffect" = "Drift will remove this Aerial from Wallpaper settings and move its library copy to the Trash. Your original file will stay in place.";
 "wallpaper.remove" = "Remove Copy";
@@ -147,7 +146,7 @@
 "import.explain" = "Drift keeps audio for previews and makes silent, center-cropped 16∶9 wallpaper copies. Adding new videos refreshes the macOS wallpaper service. For videos imported in older versions, Drift only restores missing audio.";
 "import.sync" = "Import and Sync";
 "import.progress" = "Importing %ld of %ld  ·  %@";
-"import.syncing" = "Syncing with Wallpaper settings…";
+"import.syncing" = "Syncing videos to Wallpaper settings…";
 "import.retry" = "Videos saved in Drift. Retry syncing from Drift settings.\n%@";
 "import.count" = "Imported %ld";
 "import.audioCount" = "Preview audio restored for %ld";
@@ -181,7 +180,7 @@
 "desktop.missing" = "Image Not Found";
 "desktop.inactive" = "Saved, Not Active";
 "desktop.inUse" = "In Use";
-"desktop.whenActive" = "Shown with this video";
+"desktop.whenActive" = "Shown when applied in Drift";
 "desktop.chooseImage" = "Choose Image…";
 "desktop.capture" = "Capture Frame";
 "desktop.pickFrame" = "Pick a Frame…";
@@ -189,8 +188,8 @@
 "desktop.usePerVideo" = "Use Per-Video Images";
 "desktop.reset" = "Reset";
 "desktop.disable" = "Turn Off Desktop Image";
-"desktop.helpFixed" = "Reset removes only the shared image. Turning off Desktop Image keeps all your images. Keep Drift running in the menu bar. When you quit, the macOS wallpaper returns.";
-"desktop.helpPerVideo" = "Reset removes only this video’s image. Turning off Desktop Image keeps all your images. Keep Drift running in the menu bar. When you quit, the macOS wallpaper returns.";
+"desktop.helpFixed" = "Your image stays on the desktop after you quit Drift. The video plays as a separate screen saver. macOS controls when it starts and how it transitions. Reset removes only the shared image. Turning off Desktop Image keeps your images.";
+"desktop.helpPerVideo" = "Your image stays on the desktop after you quit Drift. The video plays as a separate screen saver. macOS controls when it starts and how it transitions. Reset removes only this video’s image. Turning off Desktop Image keeps your images.";
 
 "catalog.unsupported" = "The system’s Aerial catalog format has changed. Drift stopped syncing to protect your existing wallpapers.";
 "catalog.untitled" = "Apple Aerial";
@@ -205,10 +204,11 @@
 "catalog.recoveryPath" = "Drift couldn’t restore all files automatically. Temporary copies are available in %@.";
 
 "wallpaper.invalidAsset" = "This Aerial is unavailable on your Mac. Refresh your library and try again.";
+"wallpaper.invalidImage" = "Drift couldn’t use this desktop image. Choose a local image you can open and try again.";
 "wallpaper.unsupported" = "In System Settings, choose an Aerial wallpaper, show it on all Spaces and displays, and use it as your screen saver.";
-"wallpaper.externalChange" = "Your wallpaper changed outside Drift. Drift stopped switching to keep your new selection.";
-"wallpaper.noBackup" = "Drift hasn’t saved your original wallpaper settings yet.";
-"wallpaper.damagedBackup" = "Drift couldn’t read the backup of your original wallpaper. Your current settings are unchanged.";
+"wallpaper.externalChange" = "Your wallpaper or screen saver changed outside Drift. Drift stopped switching to keep your new selection.";
+"wallpaper.noBackup" = "Drift hasn’t backed up your wallpaper and screen saver settings yet.";
+"wallpaper.damagedBackup" = "Drift couldn’t read the wallpaper and screen saver backup. Your current settings are unchanged.";
 "wallpaper.reloadFailed" = "The wallpaper service couldn’t refresh. Leave the Wallpaper pane in System Settings and try again.";
 "wallpaper.concurrentChange" = "macOS is updating your wallpaper settings. Try again in a moment.";
 
@@ -223,17 +223,17 @@
 "library.duplicate" = "This video is already in your library.";
 "library.untitled" = "Untitled Video";
 
-"engine.rotationPaused" = "Drift paused rotation because your system wallpaper changed.";
+"engine.rotationPaused" = "Drift paused rotation because your wallpaper or screen saver changed.";
 "engine.onlyImported" = "You can only remove copies of videos imported into Drift.";
-"engine.videoInUse" = "Your current or original wallpaper uses this video. Restore your original wallpaper, then choose another Aerial.";
-"engine.switchFirst" = "Switch to an Apple Aerial in System Settings before removing the Drift category.";
+"engine.videoInUse" = "This video is in your current or saved wallpaper and screen saver settings. Restore your settings in Drift, then switch to another Aerial.";
+"engine.switchFirst" = "Choose an Apple Aerial for your wallpaper and screen saver in System Settings before removing the Drift category.";
 
 "video.local" = "Choose a video stored on this Mac.";
 "video.exists" = "A file already exists at this location. It was left unchanged.";
 "video.unsupported" = "This Mac can’t decode the video. Choose a local file that plays in QuickTime Player.";
 "video.invalid" = "Couldn’t read the video’s dimensions or duration.";
 "video.space" = "There’s not enough space to import the full video. Free up space or trim the video first.";
-"video.layers" = "Import canceled. The video lacks the HEVC temporal layers needed to slow down smoothly when you unlock your Mac.";
+"video.layers" = "Import canceled. The video lacks the HEVC temporal layers Drift needs for Aerial playback.";
 "video.createPreview" = "Couldn’t create the wallpaper thumbnail.";
 "video.savePreview" = "Couldn’t save the wallpaper thumbnail.";
 "video.encoder" = "HEVC Main 10 encoding is unavailable on this Mac.";
@@ -259,5 +259,3 @@
 "image.duration" = "Couldn’t read the video’s duration.";
 "image.capture" = "Couldn’t capture the video frame.";
 "image.png" = "Couldn’t save the frame as a PNG.";
-"backdrop.read" = "Couldn’t load the desktop picture shown after unlocking. Choose a local image again.";
-"backdrop.unavailable" = "This Mac can’t display a separate desktop picture. Your system wallpaper is unchanged.";

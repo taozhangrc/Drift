@@ -48,13 +48,10 @@ final class AppModel: ObservableObject {
     private var inactiveSession = false
     private var screenSaver = false
     private var suspended: Bool { locked || asleep || inactiveSession || screenSaver }
-    private let backdrop = DesktopBackdrop()
-    private var indexWatch: DispatchSourceFileSystemObject?
-    private var wallpaperChange: Task<Void, Never>?
-    private var unlockTask: Task<Void, Never>?
+    @Published private(set) var appliedDesktopImage: URL?
     var desktop: DesktopPlan { file.desktop ?? DesktopPlan() }
     var imageStore: DesktopImageStore { DesktopImageStore(root: engine.library.root) }
-    var keepsRunning: Bool { rotation.enabled || desktop.mode != .system }
+    var keepsRunning: Bool { rotation.enabled }
 
     init(engine: Engine = Engine()) {
         self.engine = engine
@@ -123,6 +120,7 @@ final class AppModel: ObservableObject {
         do { apple = try engine.catalog.downloaded() }
         catch { errors.append(L("status.catalogError", error.localizedDescription)) }
         currentID = try? engine.wallpaper.currentAssetID()
+        appliedDesktopImage = try? engine.wallpaper.currentDesktopImage()
         didBackup = engine.wallpaper.hasBackup
         autoLaunch = SMAppService.mainApp.status == .enabled
         if !all.contains(where: { $0.id == selectedID }) {
@@ -176,7 +174,6 @@ final class AppModel: ObservableObject {
     func schedule() {
         timer?.invalidate()
         timer = nil
-        updateDesktop()
         statusChanged?()
         guard rotation.enabled, !suspended, !readOnly, !busy, let due = rotation.due else { return }
         let timer = Timer(fire: max(due, Date().addingTimeInterval(2)), interval: 0, repeats: false) { [weak self] _ in
@@ -195,100 +192,32 @@ final class AppModel: ObservableObject {
     func saverChanged(_ value: Bool) { screenSaver = value; sessionChanged() }
 
     private func sessionChanged() {
-        unlockTask?.cancel()
-        unlockTask = nil
         if suspended {
             pendingRecovery = nil
             preview = nil
-        } else if desktop.mode != .system {
-            // Allow the native transition to finish, then resolve the active
-            // video again. A scheduled switch may have become due during sleep.
-            unlockTask = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(850)) } catch { return }
-                guard let self else { return }
-                self.unlockTask = nil
-                self.refreshActiveDesktop()
-            }
         }
         schedule()
-    }
-
-    private func refreshActiveDesktop() {
-        currentID = try? engine.wallpaper.currentAssetID()
-        updateDesktop()
-        statusChanged?()
-    }
-
-    private func updateDesktop() {
-        guard !readOnly, desktop.mode != .system else {
-            indexWatch?.cancel()
-            indexWatch = nil
-            wallpaperChange?.cancel()
-            backdrop.hide()
-            return
-        }
-        // Watch the enclosing directory because WallpaperAgent replaces Index.plist atomically.
-        if indexWatch == nil {
-            let path = engine.wallpaper.storeDirectory.path
-            let fd = open(path, O_EVTONLY)
-            if fd >= 0 {
-                let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd,
-                    eventMask: [.write, .rename, .delete], queue: .main)
-                watch.setCancelHandler { close(fd) }
-                watch.setEventHandler { [weak self] in
-                    guard let self else { return }
-                    self.wallpaperChange?.cancel()
-                    self.wallpaperChange = Task { [weak self] in
-                        do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
-                        self?.refreshActiveDesktop()
-                    }
-                }
-                indexWatch = watch
-                watch.resume()
-            }
-        }
-        guard !suspended, unlockTask == nil, let name = desktop.image(for: currentID) else {
-            backdrop.hide()
-            return
-        }
-        guard let url = imageStore.url(name) else {
-            backdrop.hide()
-            if notice == nil { say(L("picture.missing")) }
-            return
-        }
-        backdrop.show(url) { [weak self] message in self?.problem = message }
     }
 
     func useDesktopMode(_ mode: DesktopPlan.Mode) {
-        guard !busy && !readOnly else { return }
         var plan = desktop
         plan.mode = mode
-        do {
-            try saveDesktop(plan)
-            say(mode == .system ? L("picture.restored") : L("picture.modeChanged"))
-        } catch { problem = error.localizedDescription }
-    }
-
-    private func saveDesktop(_ plan: DesktopPlan) throws {
-        let removed = desktop.names.subtracting(plan.names)
-        var next = file
-        next.desktop = plan
-        try engine.library.save(next)
-        file = next
-        currentID = try? engine.wallpaper.currentAssetID()
-        schedule()
-        for name in removed { imageStore.remove(name) }
+        changeDesktop(plan, message: mode == .system ? L("picture.restored") : L("picture.modeChanged"))
     }
 
     func clearImage(for id: String?) {
-        guard !busy && !readOnly else { return }
         var plan = desktop
         plan.assign(nil, to: id)
-        do {
-            try saveDesktop(plan)
-            if id != nil && plan.mode == .fixed { say(L("picture.fixedActive")) }
-            else { say(L("picture.reset")) }
-        } catch { problem = error.localizedDescription }
+        let message = id != nil && plan.mode == .fixed ? L("picture.fixedActive") : L("picture.reset")
+        changeDesktop(plan, message: message)
+    }
+
+    private func changeDesktop(_ plan: DesktopPlan, message: String) {
+        guard !busy && !readOnly else { return }
+        let active = currentID
+        perform(message) { engine, file in
+            try engine.setDesktop(file, plan: plan, currentID: active)
+        }
     }
 
     func chooseImage(for id: String?) {
@@ -310,23 +239,30 @@ final class AppModel: ObservableObject {
     private func makeImage(for id: String?, using create: @escaping (DesktopImageStore) async throws -> String) {
         guard !readOnly, !busy else { return }
         busy = true
+        let active = currentID, source = engine, snapshot = file
         importLabel = L("picture.saving")
         schedule()
         importTask = Task {
-            defer { busy = false; importTask = nil; importLabel = ""; schedule() }
+            defer { busy = false; importTask = nil; importLabel = ""; reload() }
             do {
                 let name = try await create(imageStore)
                 var plan = desktop
                 plan.assign(name, to: id)
+                // Editing another clip must not replace the shared photo currently on screen.
+                if id != nil, id != active, desktop.mode == .fixed { plan.mode = .fixed }
                 do {
                     try Task.checkCancellation()
-                    try saveDesktop(plan)
+                    let updated = plan
+                    file = try await Task.detached(priority: .userInitiated) {
+                        try source.setDesktop(snapshot, plan: updated, currentID: active)
+                    }.value
                 } catch {
-                    imageStore.remove(name)
+                    source.discardIfUnused(name)
                     throw error
                 }
                 if id == nil { say(L("picture.shared")) }
                 else if currentID == id { say(L("picture.current")) }
+                else if plan.mode == .fixed { say(L("picture.savedWhileFixed")) }
                 else { say(L("picture.saved")) }
             } catch is CancellationError { }
             catch { problem = error.localizedDescription }

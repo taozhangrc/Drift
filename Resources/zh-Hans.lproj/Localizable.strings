@@ -5,8 +5,7 @@
 
 "menu.busy" = "正在处理视频或墙纸，请等待完成或先取消导入。";
 "menu.open" = "打开 Drift";
-"menu.next" = "立即切换";
-"menu.useStill" = "使用系统定格画面";
+"menu.next" = "下一段视频";
 "menu.quit" = "退出 Drift";
 "menu.about" = "关于 Drift";
 "menu.options" = "轮换设置…";
@@ -53,12 +52,12 @@
 "gallery.noAerials" = "暂无已下载的 Apple 航拍";
 "gallery.wallpaperSettings" = "打开系统墙纸设置";
 "gallery.dropTypes" = "拖入 MOV、MP4 或 M4V 视频";
-"gallery.copyHint" = "Drift 会生成适配锁屏的副本，保留原始文件。";
+"gallery.copyHint" = "Drift 会为系统墙纸和屏保生成副本，保留原视频。";
 "gallery.choose" = "选择视频…";
 "gallery.exclude" = "从轮换中排除";
 "gallery.include" = "加入轮换";
 "gallery.previewVideo" = "预览视频";
-"gallery.resetFrame" = "将此视频的解锁图重置为原生";
+"gallery.resetFrame" = "重置此视频的解锁图片";
 "gallery.restoreAudio" = "从原视频补回原声…";
 "gallery.reveal" = "在访达中显示副本";
 "gallery.remove" = "移除副本…";
@@ -84,53 +83,53 @@
 "settings.mode" = "轮换方式";
 "settings.alternate" = "两组交替";
 "settings.shuffle" = "全部随机";
-"settings.alternateHint" = "个人视频与 Apple 航拍交替播放。只选一组时，在组内随机切换。";
-"settings.shuffleHint" = "将所有勾选的视频打乱顺序，每轮播完再重新排列。";
+"settings.alternateHint" = "个人视频与 Apple 航拍交替切换。只选一组时，在组内随机切换。";
+"settings.shuffleHint" = "随机切换已选视频，每段视频轮到一次后再重新排列。";
 "settings.login" = "登录时打开 Drift";
-"settings.background" = "轮换或使用解锁图片时，关窗后 Drift 会留在菜单栏。退出应用后恢复系统画面。";
-"settings.sync" = "同步到系统墙纸";
-"settings.restore" = "恢复原墙纸…";
+"settings.background" = "仅开启轮换时，关窗后 Drift 会留在菜单栏。退出后停止轮换，当前墙纸和屏保仍会保留。";
+"settings.sync" = "同步视频到系统墙纸";
+"settings.restore" = "还原墙纸和屏保设置…";
 "settings.deselect" = "取消全选";
 
 "status.next" = "下次切换  %@";
 "status.shuffle" = "正在使用系统随机航拍";
-"status.current" = "当前墙纸  %@";
+"status.current" = "当前视频  %@";
 "status.unchanged" = "保留当前系统墙纸";
 "status.catalogError" = "暂时无法读取 Apple 航拍。%@";
-"status.check" = "已暂停轮换，请检查当前墙纸和轮换列表。";
+"status.check" = "已暂停轮换，请检查墙纸、屏保和轮换列表。";
 "status.tooFew" = "可用视频不足两段，已暂停轮换。";
-"status.paused" = "已暂停轮换，保留当前墙纸。";
+"status.paused" = "已暂停轮换，保留当前墙纸和屏保。";
 "status.loginError" = "无法更改登录项。%@";
 "status.stopped" = "轮换已暂停。";
 "status.cancel" = "取消";
 
-"picture.missing" = "找不到解锁图片，已显示系统画面。";
-"picture.restored" = "已恢复系统定格画面";
+"picture.restored" = "已停用自定义解锁图片";
 "picture.modeChanged" = "已切换解锁图片模式";
 "picture.fixedActive" = "此视频已重置，通用图仍在使用";
 "picture.reset" = "已重置为原生定格画面";
 "picture.choose" = "选择解锁后的桌面图片";
 "picture.select" = "选取图片";
 "picture.saving" = "正在保存解锁图片…";
-"picture.shared" = "已为所有航拍固定解锁图片";
+"picture.shared" = "已为 Drift 中的所有视频设置同一张解锁图片";
 "picture.current" = "已更新当前视频的解锁图片";
-"picture.saved" = "已保存，使用这段视频作墙纸时显示";
+"picture.saved" = "已保存。在 Drift 中应用这段视频时会显示这张图片。";
+"picture.savedWhileFixed" = "已保存此视频的配图。切换到「按视频」后生效。";
 
 "wallpaper.confirm" = "将「%@」设为墙纸？";
-"wallpaper.explain" = "Drift 会保存原墙纸配置并刷新 macOS 墙纸服务。单独使用时会暂停 Drift 轮换。可在设置中恢复。";
+"wallpaper.explain" = "Drift 会备份原墙纸和屏保设置，刷新 macOS 墙纸服务并暂停轮换。使用自定义解锁图片时，桌面显示静态图片，视频作为独立屏保播放。可在 Drift 设置中还原。";
 "wallpaper.applied" = "已设为墙纸 · %@";
 "wallpaper.selectTwo" = "请先勾选至少两段视频。";
 "wallpaper.startMixed" = "开启混合轮换？";
 "wallpaper.start" = "开启轮换？";
-"wallpaper.schedule" = "现在切换到第一段，随后每 %@ 更换墙纸。原设置会备份。关闭窗口后 Drift 保留在菜单栏，退出应用期间停止切换。";
+"wallpaper.schedule" = "Drift 会备份原设置，立即应用第一段视频，随后每 %@ 切换一次。关窗后 Drift 会留在菜单栏。退出后停止轮换，保留当前墙纸和屏保。";
 "wallpaper.advanced" = "已切换到下一段";
-"wallpaper.restoreBackup" = "将暂停轮换，用 Drift 接管前的墙纸替换当前选择，并撤下系统中的「Drift」分类。导入的影片仍保存在 Drift 资料库。";
+"wallpaper.restoreBackup" = "Drift 将暂停轮换，还原之前的墙纸和屏保设置，并从系统墙纸中移除「Drift」分类。导入的视频仍保存在 Drift 资料库。";
 "wallpaper.unpublish" = "将暂停轮换，撤下系统中的「Drift」分类。导入的视频仍保存在 Drift 资料库。";
-"wallpaper.restoreConfirm" = "恢复原墙纸？";
-"wallpaper.disableImages" = " 自定义解锁图片将停用，图片仍会保留。";
+"wallpaper.restoreConfirm" = "还原 Drift 对墙纸和屏保的更改？";
+"wallpaper.disableImages" = " 自定义解锁图片将停用，已保存的图片会保留。";
 "wallpaper.restore" = "恢复";
-"wallpaper.restored" = "原墙纸已恢复";
-"wallpaper.synced" = "已同步到系统墙纸";
+"wallpaper.restored" = "已还原 Drift 对墙纸和屏保的更改";
+"wallpaper.synced" = "视频已同步到系统墙纸";
 "wallpaper.removeConfirm" = "从 Drift 移除「%@」？";
 "wallpaper.removeEffect" = "将移除系统中的这段自定义航拍，并把 Drift 资料库副本移到废纸篓。源文件会保留。";
 "wallpaper.remove" = "移除副本";
@@ -147,7 +146,7 @@
 "import.explain" = "原声仅用于 Drift 预览。系统墙纸为静音的 16∶9 居中裁切副本。新视频会同步至系统墙纸并刷新服务。旧版已导入的原文件只补回声音。";
 "import.sync" = "导入并同步";
 "import.progress" = "正在导入 %ld/%ld  ·  %@";
-"import.syncing" = "正在同步到系统墙纸";
+"import.syncing" = "正在同步视频到系统墙纸…";
 "import.retry" = "视频已保存在 Drift 中，可在设置中重试同步。\n%@";
 "import.count" = "已导入 %ld 段";
 "import.audioCount" = "已补回 %ld 段预览原声";
@@ -181,7 +180,7 @@
 "desktop.missing" = "找不到图片";
 "desktop.inactive" = "已保存，未启用";
 "desktop.inUse" = "正在使用";
-"desktop.whenActive" = "切换到此视频时显示";
+"desktop.whenActive" = "在 Drift 中应用此视频时显示";
 "desktop.chooseImage" = "选取图片…";
 "desktop.capture" = "截取当前帧";
 "desktop.pickFrame" = "预览选帧";
@@ -189,8 +188,8 @@
 "desktop.usePerVideo" = "启用按视频显示";
 "desktop.reset" = "重置为原生";
 "desktop.disable" = "停用解锁图";
-"desktop.helpFixed" = "重置只移除通用图。停用会保留图片。Drift 需在菜单栏运行，退出后显示原生墙纸。";
-"desktop.helpPerVideo" = "重置只移除此视频的解锁图。停用会保留图片。Drift 需在菜单栏运行，退出后显示原生墙纸。";
+"desktop.helpFixed" = "自选图片会设为静态桌面，退出 Drift 后仍保留。视频作为独立屏保播放，锁屏后的启动时机和解锁过渡由 macOS 决定。重置只移除通用图，停用会保留图片。";
+"desktop.helpPerVideo" = "自选图片会设为静态桌面，退出 Drift 后仍保留。视频作为独立屏保播放，锁屏后的启动时机和解锁过渡由 macOS 决定。重置只移除此视频的解锁图，停用会保留图片。";
 
 "catalog.unsupported" = "系统航拍清单格式已改变。为保护现有墙纸，已停止同步。";
 "catalog.untitled" = "苹果航拍";
@@ -205,10 +204,11 @@
 "catalog.recoveryPath" = "有文件无法自动恢复，已保留临时副本于 %@。";
 
 "wallpaper.invalidAsset" = "找不到可用的本地航拍视频。请刷新片库后重试。";
+"wallpaper.invalidImage" = "无法将这张图片设为桌面。请选择可正常打开的本地图片后重试。";
 "wallpaper.unsupported" = "请先在系统设置中选择一款航拍墙纸，应用至所有空间和显示器，并将它用于屏幕保护程序。";
-"wallpaper.externalChange" = "系统墙纸已由其他操作更改。为保留新选择，已停止切换。";
-"wallpaper.noBackup" = "尚未保存原始墙纸设置。";
-"wallpaper.damagedBackup" = "原始墙纸备份无法读取，未覆盖现有设置。";
+"wallpaper.externalChange" = "墙纸或屏保已在 Drift 之外更改。为保留新选择，已停止切换。";
+"wallpaper.noBackup" = "尚未备份原墙纸和屏保设置。";
+"wallpaper.damagedBackup" = "无法读取原墙纸和屏保设置的备份，未覆盖现有设置。";
 "wallpaper.reloadFailed" = "墙纸服务未能刷新。请离开系统设置的墙纸页面，稍后重试。";
 "wallpaper.concurrentChange" = "系统正在更新墙纸设置，已停止操作。请稍后重试。";
 
@@ -223,17 +223,17 @@
 "library.duplicate" = "这段视频已在资料库中。";
 "library.untitled" = "未命名视频";
 
-"engine.rotationPaused" = "检测到系统墙纸已变化，Drift 已暂停轮换。";
+"engine.rotationPaused" = "检测到墙纸或屏保已变化，Drift 已暂停轮换。";
 "engine.onlyImported" = "只能移除 Drift 导入的副本。";
-"engine.videoInUse" = "当前墙纸或原配置正在使用这段视频。请先恢复原墙纸，再切换到其他航拍。";
-"engine.switchFirst" = "请先在系统设置中改用 Apple 航拍，再撤下 Drift 分类。";
+"engine.videoInUse" = "当前或备份的墙纸与屏保设置仍在使用这段视频。请先在 Drift 中还原设置，再改用其他航拍。";
+"engine.switchFirst" = "请先在系统设置中将墙纸和屏保改用 Apple 航拍，再移除 Drift 分类。";
 
 "video.local" = "请选择本地视频文件。";
 "video.exists" = "目标文件已经存在，未覆盖原文件。";
 "video.unsupported" = "没有可解码的视频轨道。请使用可在 QuickTime 中播放的本地视频。";
 "video.invalid" = "无法读取有效画面或视频时长。";
 "video.space" = "可用空间不足以导入完整视频。请释放空间或先截取较短片段。";
-"video.layers" = "视频缺少锁屏渐停所需的 HEVC 时间分层，已取消导入。";
+"video.layers" = "视频缺少 Drift 播放航拍所需的 HEVC 时间分层，已取消导入。";
 "video.createPreview" = "无法创建墙纸缩略图。";
 "video.savePreview" = "写入墙纸缩略图失败。";
 "video.encoder" = "这台 Mac 无法使用 HEVC Main 10 编码器。";
@@ -259,5 +259,3 @@
 "image.duration" = "无法读取视频时长。";
 "image.capture" = "无法创建截图。";
 "image.png" = "无法写入 PNG 截图。";
-"backdrop.read" = "无法读取解锁后的桌面图片。请重新选择可用的本地图片。";
-"backdrop.unavailable" = "当前系统没有可用的桌面图层，已保留系统墙纸。";

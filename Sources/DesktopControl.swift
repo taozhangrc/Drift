@@ -35,7 +35,11 @@ private struct DesktopOptions: View {
     private var target: String? { fixed ? nil : clip.id }
     private var name: String? { fixed ? model.desktop.fixed : model.desktop.images[clip.id] }
     private var mode: DesktopPlan.Mode { fixed ? .fixed : .perVideo }
-    private var active: Bool { mode == model.desktop.mode }
+    private var active: Bool {
+        guard mode == model.desktop.mode else { return false }
+        guard fixed || model.currentID == clip.id, let imageURL else { return true }
+        return model.appliedDesktopImage?.standardizedFileURL == imageURL.standardizedFileURL
+    }
     private var imageURL: URL? { name.flatMap { model.imageStore.url($0) } }
 
     private var imageStatus: String {

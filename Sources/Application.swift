@@ -102,7 +102,6 @@ final class AerialApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
     @objc private func options() { show(); model.showOptions = true }
     @objc private func advance() { model.advance() }
     @objc private func pause() { model.pause(); show() }
-    @objc private func disableImage() { model.useDesktopMode(.system) }
     @objc private func openSettings() { openWallpapers() }
     @objc private func setLanguage(_ sender: NSMenuItem) {
         guard let language = sender.representedObject as? AppLanguage else { return }
@@ -141,19 +140,12 @@ final class AerialApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
         menu.addItem(info)
         menu.addItem(.separator())
         menu.addItem(action(L("menu.open"), #selector(show)))
-        if model.rotation.enabled {
-            let next = action(L("menu.next"), #selector(advance))
-            next.isEnabled = !model.busy
-            menu.addItem(next)
-            let stop = action(L("rotation.pause"), #selector(pause))
-            stop.isEnabled = !model.busy
-            menu.addItem(stop)
-        }
-        if model.desktop.mode != .system {
-            let stop = action(L("menu.useStill"), #selector(disableImage))
-            stop.isEnabled = !model.busy
-            menu.addItem(stop)
-        }
+        let next = action(L("menu.next"), #selector(advance))
+        next.isEnabled = !model.busy
+        menu.addItem(next)
+        let stop = action(L("rotation.pause"), #selector(pause))
+        stop.isEnabled = !model.busy
+        menu.addItem(stop)
         menu.addItem(.separator())
         menu.addItem(withTitle: L("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem?.menu = menu

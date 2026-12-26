@@ -1,15 +1,16 @@
 import Foundation
 import Darwin
 
-/// macOS 27's linked Aerial selection is a binary plist within the wallpaper store.
+/// macOS can pair one Aerial with both surfaces, or use a photo for Desktop and an Aerial for Idle.
 /// Keep the original file as a single recovery point across all scheduled changes.
 struct WallpaperSwitch {
     enum Failure: LocalizedError, Equatable {
-        case invalidAsset, unsupported, externalChange, noBackup, damagedBackup, reloadFailed, concurrentChange
+        case invalidAsset, invalidImage, unsupported, externalChange, noBackup, damagedBackup, reloadFailed, concurrentChange
 
         var errorDescription: String? {
             switch self {
             case .invalidAsset: return L("wallpaper.invalidAsset")
+            case .invalidImage: return L("wallpaper.invalidImage")
             case .unsupported: return L("wallpaper.unsupported")
             case .externalChange: return L("wallpaper.externalChange")
             case .noBackup: return L("wallpaper.noBackup")
@@ -45,12 +46,41 @@ struct WallpaperSwitch {
         self.reload = reload
     }
 
-    var storeDirectory: URL { index.deletingLastPathComponent() }
     var hasBackup: Bool { fm.fileExists(atPath: backup.path) }
 
     func currentAssetID() throws -> String? {
         let object = try decode(readIndex())
         return assetID(in: object, group: groups[0])
+    }
+
+    func currentDesktopImage() throws -> URL? {
+        selection(in: try decode(readIndex()), group: groups[0])?.image
+    }
+
+    /// macOS retains the file URL. A restored layout or another Space may still need the file.
+    func referencesDesktopImage(_ url: URL) throws -> Bool {
+        func contains(_ object: Any) throws -> Bool {
+            if let fields = object as? Object {
+                if fields["Provider"] as? String == Self.imageProvider {
+                    guard let image = imageURL(in: fields) else { throw Failure.unsupported }
+                    if image.standardizedFileURL == url.standardizedFileURL ||
+                        image.resolvingSymlinksInPath() == url.resolvingSymlinksInPath() { return true }
+                    if let a = try? fm.attributesOfItem(atPath: image.path),
+                       let b = try? fm.attributesOfItem(atPath: url.path),
+                       let inode = a[.systemFileNumber] as? NSNumber,
+                       let device = a[.systemNumber] as? NSNumber,
+                       inode == b[.systemFileNumber] as? NSNumber,
+                       device == b[.systemNumber] as? NSNumber { return true }
+                }
+                for value in fields.values where try contains(value) { return true }
+            } else if let array = object as? [Any] {
+                for value in array where try contains(value) { return true }
+            }
+            return false
+        }
+        if try contains(decode(readIndex())) { return true }
+        if let backup = try readSnapshot() { return try contains(decode(backup.original)) }
+        return false
     }
 
     /// A desktop or lock screen selected outside this app can still reference a
@@ -78,15 +108,25 @@ struct WallpaperSwitch {
 
     func refresh() throws { try reload() }
 
-    func select(assetID: String, allowManualOverride: Bool = false) throws {
-        guard UUID(uuidString: assetID) != nil else { throw Failure.invalidAsset }
-        if let liveMovies {
+    func select(assetID: String, desktopImage: URL? = nil, allowManualOverride: Bool = false,
+                expectedCurrentID: String? = nil, commit: () throws -> Void = {}) throws {
+        let before = try readIndex()
+        var store = try decode(before)
+        guard let active = selection(in: store, group: groups[0]) else { throw Failure.unsupported }
+        if let expectedCurrentID, expectedCurrentID != active.id { throw Failure.externalChange }
+        // An existing system shuffle can be retained when only the desktop changes.
+        let shuffle = assetID.hasPrefix("shuffle-") && active.id == assetID
+        guard UUID(uuidString: assetID) != nil || shuffle else { throw Failure.invalidAsset }
+        if let image = desktopImage {
+            guard image.isFileURL, let attrs = try? fm.attributesOfItem(atPath: image.path),
+                  attrs[.type] as? FileAttributeType == .typeRegular,
+                  (attrs[.size] as? NSNumber)?.int64Value ?? 0 > 0 else { throw Failure.invalidImage }
+        }
+        if let liveMovies, !shuffle {
             let movie = liveMovies.appendingPathComponent(assetID + ".mov")
             guard let values = try? movie.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
                   values.isRegularFile == true, (values.fileSize ?? 0) > 0 else { throw Failure.invalidAsset }
         }
-        let before = try readIndex()
-        var store = try decode(before)
         let previous = try readSnapshot()
         var original = previous?.original ?? before
         if let previous, !matches(store, snapshot: previous) {
@@ -95,16 +135,15 @@ struct WallpaperSwitch {
         }
 
         // Do not flatten independent per-space, per-monitor or screen saver layouts.
-        guard self.assetID(in: store, group: groups[0]) != nil else { throw Failure.unsupported }
         let now = Date()
         for key in groups where self.assetID(in: store, group: key) != nil {
-            try update(&store, group: key, id: assetID, date: now)
+            try update(&store, group: key, id: assetID, image: desktopImage, date: now)
         }
         let after = try encode(store)
         let snapshot = Snapshot(original: original, applied: after)
         try save(snapshot)
         do {
-            try activate(after, replacing: before)
+            try activate(after, replacing: before, commit: commit)
         } catch {
             // An externally changed store must never be replaced unconditionally.
             // If the OS kept the requested selection, keep its original backup too.
@@ -116,26 +155,26 @@ struct WallpaperSwitch {
         }
     }
 
-    func restore(allowManualOverride: Bool = false, refresh: Bool = true) throws {
+    func restore(allowManualOverride: Bool = false, refresh: Bool = true,
+                 commit: () throws -> Void = {}) throws {
         guard let snapshot = try readSnapshot() else { throw Failure.noBackup }
         let before = try readIndex()
         var store = try decode(before)
         let original = try decode(snapshot.original)
         if before != snapshot.original {
             guard allowManualOverride || matches(store, snapshot: snapshot) else { throw Failure.externalChange }
-            // WallpaperAgent can update dates, metadata, and unrelated settings.
-            // Restore only our linked choices, retaining later unrelated changes.
+            // Restore both native surfaces together without touching other Spaces or displays.
             for key in groups where assetID(in: original, group: key) != nil {
-                guard let prior = original[key] as? Object, let linked = prior["Linked"] as? Object,
-                      let content = linked["Content"] as? Object, let choices = content["Choices"] as? [Object],
-                      var group = store[key] as? Object, group["Type"] as? String == "linked",
-                      var current = group["Linked"] as? Object, var fields = current["Content"] as? Object
+                guard let prior = original[key] as? Object, var current = store[key] as? Object,
+                      selection(in: store, group: key) != nil else { throw Failure.unsupported }
+                let priorKey = prior["Type"] as? String == "linked" ? "Linked" : "Idle"
+                let currentKey = current["Type"] as? String == "linked" ? "Linked" : "Idle"
+                guard var priorVideo = prior[priorKey] as? Object, var fields = priorVideo["Content"] as? Object,
+                      let live = current[currentKey] as? Object, let liveFields = live["Content"] as? Object
                 else { throw Failure.unsupported }
-                fields["Choices"] = choices
-                fields["Shuffle"] = content["Shuffle"]
-                // Restore the original shuffle interval when going back to Apple's rotation.
-                if let old = content["EncodedOptionValues"] as? Data,
-                   let new = fields["EncodedOptionValues"] as? Data, old != new,
+                // Preserve changes to unrelated display options, but recover Apple's shuffle interval.
+                if let old = fields["EncodedOptionValues"] as? Data,
+                   let new = liveFields["EncodedOptionValues"] as? Data, old != new,
                    let originalOptions = try? decode(old),
                    let originalValues = originalOptions["values"] as? Object,
                    var options = try? decode(new), var values = options["values"] as? Object {
@@ -143,18 +182,17 @@ struct WallpaperSwitch {
                     options["values"] = values
                     fields["EncodedOptionValues"] = NSDictionary(dictionary: options).isEqual(to: originalOptions)
                         ? old : try encode(options)
-                } else {
-                    fields["EncodedOptionValues"] = content["EncodedOptionValues"]
                 }
-                current["Content"] = fields
-                current["LastSet"] = linked["LastSet"]
-                current["LastUse"] = linked["LastUse"]
-                group["Linked"] = current
-                store[key] = group
+                priorVideo["Content"] = fields
+                for name in ["Type", "Linked", "Idle", "Desktop"] { current[name] = prior[name] }
+                current[priorKey] = priorVideo
+                store[key] = current
             }
             let after = NSDictionary(dictionary: store).isEqual(to: original)
                 ? snapshot.original : try encode(store)
-            try activate(after, replacing: before, refresh: refresh)
+            try activate(after, replacing: before, refresh: refresh, commit: commit)
+        } else {
+            try commit()
         }
         try fm.removeItem(at: backup)
     }
@@ -169,39 +207,95 @@ struct WallpaperSwitch {
         try PropertyListSerialization.data(fromPropertyList: object, format: .binary, options: 0)
     }
 
-    private func assetID(in store: Object, group key: String) -> String? {
-        guard let group = store[key] as? Object, group["Type"] as? String == "linked",
-              let linked = group["Linked"] as? Object, let content = linked["Content"] as? Object,
-              let choices = content["Choices"] as? [Object], choices.count == 1,
-              choices[0]["Provider"] as? String == "com.apple.wallpaper.choice.aerials",
-              let data = choices[0]["Configuration"] as? Data,
-              let configuration = try? decode(data)
-        else { return nil }
-        return configuration["assetID"] as? String
+    private static let imageProvider = "com.apple.wallpaper.choice.image"
+    private struct Selection: Equatable {
+        let id: String
+        let image: URL?
     }
 
-    private func update(_ store: inout Object, group key: String, id: String, date: Date) throws {
+    private func choice(_ entry: Any?) -> Object? {
+        guard let entry = entry as? Object, let content = entry["Content"] as? Object,
+              let choices = content["Choices"] as? [Object], choices.count == 1 else { return nil }
+        return choices.first
+    }
+
+    private func imageURL(in choice: Object) -> URL? {
+        guard choice["Provider"] as? String == Self.imageProvider,
+              let bytes = choice["Configuration"] as? Data, let data = try? decode(bytes),
+              data["type"] as? String == "imageFile", let url = data["url"] as? Object,
+              let relative = url["relative"] as? String, let image = URL(string: relative),
+              image.isFileURL, image.host?.isEmpty != false else { return nil }
+        return image.standardizedFileURL
+    }
+
+    private func selection(in store: Object, group key: String) -> Selection? {
+        guard let group = store[key] as? Object, let type = group["Type"] as? String else { return nil }
+        var image: URL?
+        if type == "individual" {
+            guard let desktop = choice(group["Desktop"]), let url = imageURL(in: desktop) else { return nil }
+            image = url
+        } else if type != "linked" { return nil }
+        guard let entry = choice(group[type == "linked" ? "Linked" : "Idle"]),
+              entry["Provider"] as? String == "com.apple.wallpaper.choice.aerials",
+              let data = entry["Configuration"] as? Data,
+              let id = (try? decode(data))?["assetID"] as? String else { return nil }
+        return Selection(id: id, image: image)
+    }
+
+    private func assetID(in store: Object, group key: String) -> String? {
+        selection(in: store, group: key)?.id
+    }
+
+    private func update(_ store: inout Object, group key: String, id: String, image: URL?, date: Date) throws {
         guard var group = store[key] as? Object,
-              var linked = group["Linked"] as? Object,
-              var content = linked["Content"] as? Object,
-              var choices = content["Choices"] as? [Object], choices.count == 1,
-              let data = choices[0]["Configuration"] as? Data else { throw Failure.unsupported }
+              var video = group[group["Type"] as? String == "linked" ? "Linked" : "Idle"] as? Object,
+              var content = video["Content"] as? Object, var entry = choice(video),
+              let data = entry["Configuration"] as? Data else { throw Failure.unsupported }
         var configuration = try decode(data)
         configuration["assetID"] = id
-        choices[0]["Configuration"] = try encode(configuration)
-        content["Choices"] = choices
-        linked["Content"] = content
-        linked["LastSet"] = date
-        linked["LastUse"] = date
-        group["Linked"] = linked
+        entry["Configuration"] = try encode(configuration)
+        content["Choices"] = [entry]
+        video["Content"] = content
+        video["LastSet"] = date
+        video["LastUse"] = date
+        if let image {
+            group["Type"] = "individual"
+            group["Linked"] = nil
+            group["Idle"] = video
+            if selection(in: store, group: key)?.image != image.standardizedFileURL {
+                group["Desktop"] = try photo(image, options: content["EncodedOptionValues"] as? Data, date: date)
+            }
+        } else {
+            group["Type"] = "linked"
+            group["Desktop"] = nil
+            group["Idle"] = nil
+            group["Linked"] = video
+        }
         store[key] = group
+    }
+
+    private func photo(_ image: URL, options: Data?, date: Date) throws -> Object {
+        // This is the file URL representation emitted by NSWorkspace.setDesktopImageURL on macOS 27.
+        let configuration = try encode(["type": "imageFile", "url": ["relative": image.standardizedFileURL.absoluteString]])
+        let entry: Object = ["Provider": Self.imageProvider, "Files": [String](), "Configuration": configuration]
+        var values: Object = ["placement": ["picker": ["_0": ["id": "Crop"]]]]
+        if let options, let original = try? decode(options)["values"] as? Object {
+            values["color"] = original["color"]
+        }
+        let content: Object = ["Choices": [entry], "Shuffle": "$null",
+                               "EncodedOptionValues": try encode(["values": values])]
+        return ["Content": content, "LastSet": date, "LastUse": date]
     }
 
     private func matches(_ current: Object, snapshot: Snapshot) -> Bool {
         guard let applied = try? decode(snapshot.applied) else { return false }
-        return groups.allSatisfy { key in
-            guard let expected = assetID(in: applied, group: key) else { return true }
-            return assetID(in: current, group: key) == expected
+        return matches(current, expected: applied)
+    }
+
+    private func matches(_ current: Object, expected: Object) -> Bool {
+        groups.allSatisfy { key in
+            guard let target = selection(in: expected, group: key) else { return true }
+            return selection(in: current, group: key) == target
         }
     }
 
@@ -252,14 +346,15 @@ struct WallpaperSwitch {
         }
     }
 
-    private func activate(_ after: Data, replacing before: Data, refresh: Bool = true) throws {
+    private func activate(_ after: Data, replacing before: Data, refresh: Bool = true,
+                          commit: () throws -> Void = {}) throws {
         try replaceIndex(after, whenCurrent: before)
         do {
             if refresh { try reload() }
             let current = try decode(readIndex())
             let expected = try decode(after)
-            guard assetID(in: current, group: groups[0]) == assetID(in: expected, group: groups[0])
-            else { throw Failure.concurrentChange }
+            guard matches(current, expected: expected) else { throw Failure.concurrentChange }
+            try commit()
         } catch {
             if let latest = try? readIndex(), latest == after {
                 try replaceIndex(before, whenCurrent: after)

@@ -1,16 +1,18 @@
 <p align="center"><a href="README.md" lang="zh-Hans">简体中文</a> · English</p>
 <p align="center"><img src="Assets/AppIcon.png" alt="Drift" width="116"></p>
 <h1 align="center">Drift</h1>
-<p align="center">Play your own lock screen videos alongside Apple Aerials on macOS.</p>
+<p align="center">Use your own videos and Apple Aerials as screen savers with a desktop image of your choice.</p>
 <p align="center"><a href="https://github.com/taozhangrc/Drift/releases/latest">Download for Mac</a> · Apple Silicon · macOS 27 · <a href="LICENSE">GPL-3.0-only</a></p>
 
-Choose one video or rotate through local clips and downloaded Apple Aerials. After unlocking, keep the native still frame or show a photo or video frame.
+Choose one video or rotate through local clips and downloaded Apple Aerials. Keep the default still frame on your desktop or choose a photo or video frame. **macOS keeps your current wallpaper and screen saver even after you quit Drift.**
 
 ## Install
 
 Open the [latest DMG](https://github.com/taozhangrc/Drift/releases/latest) and drag Drift to Applications. Drift uses an ad hoc signature and lacks Apple notarization. If macOS blocks the first launch, see [Apple’s guidance](https://support.apple.com/en-us/guide/mac-help/mh40616/mac) or build from source.
 
-> In **System Settings → Wallpaper**, download an Apple Aerial, apply it to all Spaces and displays, and use it as your screen saver. Drift relies on the macOS 27 wallpaper catalog and settings format. System updates may affect compatibility.
+> **First use** — In **System Settings → Wallpaper**, download an Apple Aerial and apply it to all Spaces and displays. Use that same Aerial as your screen saver so the two are linked. Drift relies on the macOS 27 wallpaper catalog and settings format. System updates may affect compatibility.
+
+**Upgrading from an earlier version?** If you already chose a desktop image, click **Set as Wallpaper** again on the current video to apply the saved image as a native macOS wallpaper. This pauses rotation. Turn it back on if needed.
 
 ## Use Drift
 
@@ -19,9 +21,15 @@ Drift automatically selects English or Simplified Chinese based on your system l
 1. **Import** MOV, MP4, or M4V files by dragging them in or pressing ⌘O. Drift keeps the originals and adds silent, center-cropped 16∶9 HEVC copies to **Drift · My Videos** in Wallpaper settings. Syncing needs extra disk space and briefly refreshes the wallpaper service.
 2. **Preview** a clip with its original audio. Press Space to pause, ⌃⌘F for full screen, and Esc to return. The lock screen stays silent.
 3. **Rotation** switches videos every 12 hours by default. Select at least two clips and click the play button in the bottom bar. Alternate between My Videos and Apple Aerials or shuffle everything together. Choose **Set as Wallpaper** to keep a single clip.
-4. **Desktop Image** lets you use a photo or preview frame for one clip or all clips. Resetting to the native still removes the corresponding image copy.
+4. **Desktop Image** lets you choose **Per Video** for a different picture with each clip or **One Image** for all clips. Choose a local photo or pause the preview and capture the current frame.
 
-With a single video and the default still frame, closing the window quits Drift. macOS continues to play the Lock Screen video. With rotation or a custom desktop image active, Drift stays in the menu bar when you close its window. It shows the same image behind the icons on every display. Press ⌘Q to stop rotation and reveal the system wallpaper. **Turn Off Desktop Image** keeps your saved images.
+## Wallpaper and screen saver
+
+With Desktop Image enabled, Drift sets the picture as a native static macOS wallpaper and the video as a separate Aerial screen saver. macOS controls whether playback starts immediately when you lock your Mac and how the screen changes when you unlock it. The transition can differ from linked mode, and you may see a brief switch between the video and the picture.
+
+**Turn Off Desktop Image** links the wallpaper and screen saver again and keeps your saved images. **Reset** removes only the current video’s image copy in Per Video mode or the shared copy in One Image mode.
+
+Closing the window quits Drift unless Rotation is on. During rotation, Drift stays in the menu bar. Press ⌘Q to quit and stop scheduled changes while keeping the current wallpaper and screen saver.
 
 ## Restore and uninstall
 
