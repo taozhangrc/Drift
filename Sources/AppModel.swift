@@ -36,6 +36,9 @@ final class AppModel: ObservableObject {
     @Published var showOptions = false
     @Published var didBackup = false
     @Published var autoLaunch = false
+    @Published private(set) var playOnLock = false
+    @Published private(set) var lockApprovalNeeded = false
+    private let lockService = SMAppService.agent(plistName: "io.github.taozhangrc.Drift.LockPlayback.plist")
     @Published var readOnly = false
     @Published private(set) var language = L10n.language
     var languageChanged: (() -> Void)?
@@ -55,6 +58,15 @@ final class AppModel: ObservableObject {
 
     init(engine: Engine = Engine()) {
         self.engine = engine
+        // Finish an interrupted unlock on next launch, even if the helper was disabled.
+        if engine.wallpaper.hasPendingUnlock, WallpaperSwitch.sessionLocked() == false {
+            do {
+                try engine.wallpaper.transitionForLock(false, libraryRoot: engine.library.root,
+                                                       stillCurrent: { WallpaperSwitch.sessionLocked() == false })
+            } catch WallpaperSwitch.Failure.concurrentChange {
+                // A live helper is already completing this unlock.
+            } catch { problem = error.localizedDescription }
+        }
         reload()
     }
 
@@ -123,6 +135,7 @@ final class AppModel: ObservableObject {
         appliedDesktopImage = try? engine.wallpaper.currentDesktopImage()
         didBackup = engine.wallpaper.hasBackup
         autoLaunch = SMAppService.mainApp.status == .enabled
+        refreshLockService()
         if !all.contains(where: { $0.id == selectedID }) {
             selectedID = all.first { $0.id == currentID }?.id ?? all.first?.id
         }
@@ -268,6 +281,27 @@ final class AppModel: ObservableObject {
             catch { problem = error.localizedDescription }
         }
     }
+
+    private func refreshLockService() {
+        let status = lockService.status
+        lockApprovalNeeded = status == .requiresApproval
+        playOnLock = status == .enabled || lockApprovalNeeded
+    }
+
+    func setPlayOnLock(_ enabled: Bool) {
+        guard enabled != playOnLock else { return }
+        defer { refreshLockService() }
+        do {
+            if enabled { try lockService.register() }
+            else { try lockService.unregister() }
+        } catch {
+            if lockService.status != .requiresApproval || !enabled {
+                problem = L("lock.registrationFailed", error.localizedDescription)
+            }
+        }
+    }
+
+    func openLockApproval() { SMAppService.openSystemSettingsLoginItems() }
 
     func toggleLogin(_ enabled: Bool) {
         do {

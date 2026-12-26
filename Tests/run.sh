@@ -16,7 +16,7 @@ esac
 scratch="$(mktemp -d /private/tmp/Drift-tests.XXXXXXXX)"
 trap 'rm -rf -- "$scratch"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library -module-cache-path "$scratch/modules" \
-    Sources/{Localization,Library,Engine,AerialCatalog,WallpaperSwitch,VideoImport,PreviewAudio,DesktopImageStore}.swift \
+    Sources/{Localization,DesktopPlan,Library,Engine,AerialCatalog,WallpaperSwitch,VideoImport,PreviewAudio,DesktopImageStore}.swift \
     Tests/*.swift -o "$scratch/test"
 cp -R Resources/*.lproj "$scratch/"
 

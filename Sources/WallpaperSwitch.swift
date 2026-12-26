@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Darwin
 
 /// macOS can pair one Aerial with both surfaces, or use a photo for Desktop and an Aerial for Idle.
@@ -34,8 +35,9 @@ struct WallpaperSwitch {
     private let groups = ["AllSpacesAndDisplays", "SystemDefault"]
     private let fm = FileManager.default
 
-    init(backupDirectory: URL) {
-        self.init(backupDirectory: backupDirectory, root: AerialCatalog.defaultRoot, reload: Self.reloadServices)
+    init(backupDirectory: URL, forLockTransition: Bool = false) {
+        self.init(backupDirectory: backupDirectory, root: AerialCatalog.defaultRoot,
+                  reload: { try Self.reloadServices(catalogChanged: !forLockTransition) })
     }
 
     init(backupDirectory: URL, root: URL, reload: @escaping () throws -> Void) {
@@ -49,12 +51,137 @@ struct WallpaperSwitch {
     var hasBackup: Bool { fm.fileExists(atPath: backup.path) }
 
     func currentAssetID() throws -> String? {
-        let object = try decode(readIndex())
+        let object = try layout(readIndex())
         return assetID(in: object, group: groups[0])
     }
 
     func currentDesktopImage() throws -> URL? {
-        selection(in: try decode(readIndex()), group: groups[0])?.image
+        selection(in: try layout(readIndex()), group: groups[0])?.image
+    }
+
+    /// Only request playback for a complete, unchanged pair created by Drift.
+    /// A user's new desktop or screen saver choice always takes precedence.
+    func canPlayOnLock(libraryRoot: URL) -> Bool {
+        guard let current = try? layout(readIndex()) else { return false }
+        return canPlayOnLock(current, libraryRoot: libraryRoot)
+    }
+
+    private func canPlayOnLock(_ current: Object, libraryRoot: URL) -> Bool {
+        struct SavedSettings: Decodable { let desktop: DesktopPlan }
+        guard let snapshot = try? readSnapshot(),
+              matches(current, snapshot: snapshot),
+              let pair = selection(in: current, group: groups[0]), let image = pair.image,
+              UUID(uuidString: pair.id) != nil,
+              let data = try? Data(contentsOf: libraryRoot.appendingPathComponent("Library.json")),
+              let settings = try? JSONDecoder().decode(SavedSettings.self, from: data),
+              let name = settings.desktop.image(for: pair.id), name == image.lastPathComponent,
+              UUID(uuidString: image.deletingPathExtension().lastPathComponent) != nil,
+              image == libraryRoot.appendingPathComponent("DesktopImages").appendingPathComponent(name).standardizedFileURL
+        else { return false }
+
+        let movie = index.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("aerials/videos/\(pair.id).mov")
+        return [image, movie].allSatisfy { url in
+            guard let attributes = try? fm.attributesOfItem(atPath: url.path) else { return false }
+            return attributes[.type] as? FileAttributeType == .typeRegular &&
+                (attributes[.size] as? NSNumber)?.int64Value ?? 0 > 0
+        }
+    }
+
+    static func sessionLocked() -> Bool? {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+              session["kCGSSessionOnConsoleKey"] as? Bool == true,
+              (session["kCGSSessionUserIDKey"] as? NSNumber)?.uint32Value == getuid() else { return nil }
+        return session["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
+    private var lockRecord: URL { backup.deletingLastPathComponent().appendingPathComponent("LockTransition.plist") }
+
+    var hasPendingUnlock: Bool { fm.fileExists(atPath: lockRecord.path) }
+
+    /// Direct locking presents the desktop provider. Temporarily attach the same
+    /// Aerial to both surfaces, leaving the normal restore point untouched.
+    /// The record is written first so a new process can finish after an interruption.
+    @discardableResult
+    func transitionForLock(_ locked: Bool, libraryRoot: URL,
+                           applyImage: ((URL) throws -> Void)? = nil,
+                           stillCurrent: () -> Bool = { true }) throws -> Bool {
+        guard locked || hasPendingUnlock, hasBackup, stillCurrent() else { return false }
+        let fd = open(backup.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY)
+        guard fd >= 0 else { throw Failure.damagedBackup }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw Failure.concurrentChange }
+        let before = try readIndex()
+        var store = try layout(before)
+        if locked {
+            guard canPlayOnLock(store, libraryRoot: libraryRoot),
+                  let pair = selection(in: store, group: groups[0]), pair.image != nil else { return false }
+            let normal = (try decode(before)[groups[0]] as? Object)?["Type"] as? String == "idle"
+                ? try encode(store) : before
+            for key in groups where selection(in: store, group: key) != nil {
+                guard selection(in: store, group: key) == pair else { return false }
+                try update(&store, group: key, id: pair.id, image: nil, date: Date())
+            }
+            let after = try encode(store)
+            guard stillCurrent() else { return false }
+            let record = Snapshot(original: normal, applied: after)
+            try PropertyListEncoder().encode(record).write(to: lockRecord, options: .atomic)
+            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: lockRecord.path)
+            do {
+                guard stillCurrent() else { try fm.removeItem(at: lockRecord); return false }
+                try activate(after, replacing: before, stillCurrent: stillCurrent)
+            } catch {
+                if (try? readIndex()) == before { try? fm.removeItem(at: lockRecord) }
+                throw error
+            }
+        } else {
+            guard hasPendingUnlock else { return false }
+            let record = try PropertyListDecoder().decode(Snapshot.self, from: Data(contentsOf: lockRecord))
+            let prior = try decode(record.original)
+            guard let baseline = try readSnapshot(), matches(prior, snapshot: baseline),
+                  let pair = selection(in: prior, group: groups[0]), let image = pair.image,
+                  selection(in: store, group: groups[0]) == Selection(id: pair.id, image: nil),
+                  matches(store, snapshot: record) else {
+                // The user has set another background or already restored the pair.
+                try fm.removeItem(at: lockRecord)
+                return false
+            }
+            guard fm.fileExists(atPath: image.path) else { throw Failure.invalidImage }
+            for key in groups where selection(in: prior, group: key) == pair {
+                guard var current = store[key] as? Object, let old = prior[key] as? Object
+                else { throw Failure.unsupported }
+                for field in ["Type", "Linked", "Desktop", "Idle"] { current[field] = old[field] }
+                store[key] = current
+            }
+            let after = NSDictionary(dictionary: store).isEqual(to: prior) ? record.original : try encode(store)
+            guard stillCurrent() else { return false }
+            if let applyImage, (store["Spaces"] as? Object)?.isEmpty == true,
+               (store["Displays"] as? Object)?.isEmpty == true,
+               groups.allSatisfy({ selection(in: prior, group: $0) == pair }) {
+                // The system crossfades the photo without restarting the renderer.
+                // It writes the per-Space layout asynchronously after the call.
+                guard try readIndex() == before else { throw Failure.concurrentChange }
+                do {
+                    try applyImage(image)
+                    for _ in 0..<24 {
+                        let current = try layout(readIndex())
+                        if matches(current, expected: prior) {
+                            try fm.removeItem(at: lockRecord)
+                            return true
+                        }
+                        guard stillCurrent() else { return false }
+                        Thread.sleep(forTimeInterval: 0.025)
+                    }
+                } catch {
+                    // A failed native call can fall back only on an unchanged store.
+                    guard try readIndex() == before else { throw error }
+                }
+                guard stillCurrent(), try readIndex() == before else { throw Failure.concurrentChange }
+            }
+            try activate(after, replacing: before, stillCurrent: stillCurrent)
+            try fm.removeItem(at: lockRecord)
+        }
+        return true
     }
 
     /// macOS retains the file URL. A restored layout or another Space may still need the file.
@@ -111,7 +238,7 @@ struct WallpaperSwitch {
     func select(assetID: String, desktopImage: URL? = nil, allowManualOverride: Bool = false,
                 expectedCurrentID: String? = nil, commit: () throws -> Void = {}) throws {
         let before = try readIndex()
-        var store = try decode(before)
+        var store = try layout(before)
         guard let active = selection(in: store, group: groups[0]) else { throw Failure.unsupported }
         if let expectedCurrentID, expectedCurrentID != active.id { throw Failure.externalChange }
         // An existing system shuffle can be retained when only the desktop changes.
@@ -159,7 +286,7 @@ struct WallpaperSwitch {
                  commit: () throws -> Void = {}) throws {
         guard let snapshot = try readSnapshot() else { throw Failure.noBackup }
         let before = try readIndex()
-        var store = try decode(before)
+        var store = try layout(before)
         let original = try decode(snapshot.original)
         if before != snapshot.original {
             guard allowManualOverride || matches(store, snapshot: snapshot) else { throw Failure.externalChange }
@@ -211,6 +338,41 @@ struct WallpaperSwitch {
     private struct Selection: Equatable {
         let id: String
         let image: URL?
+    }
+
+    /// NSWorkspace keeps the Aerial as the default and stores its photo in
+    /// the active Space. Only fold the single-display layout produced for the
+    /// exact saved pair. Never discard independent Spaces or monitor settings.
+    private func layout(_ bytes: Data) throws -> Object {
+        var store = try decode(bytes)
+        guard let all = store[groups[0]] as? Object, all["Type"] as? String == "idle",
+              Set(all.keys) == ["Type", "Idle"],
+              let displays = store["Displays"] as? Object,
+              let spaces = store["Spaces"] as? Object, spaces.count == 1,
+              let space = spaces[""] as? Object, Set(space.keys) == ["Default", "Displays"],
+              let monitors = space["Displays"] as? Object, monitors.count == 1,
+              let monitor = monitors.keys.first, UUID(uuidString: monitor) != nil,
+              let saved = try readSnapshot(), let applied = try? decode(saved.applied),
+              let pair = selection(in: applied, group: groups[0]), pair.image != nil,
+              selection(in: applied, group: groups[1]) == pair,
+              selection(in: space, group: "Default") == pair,
+              selection(in: monitors, group: monitor) == pair,
+              let system = selection(in: store, group: groups[1]),
+              system == pair || system == Selection(id: pair.id, image: nil),
+              let entry = space["Default"] as? Object,
+              let idle = all["Idle"] as? Object else { return store }
+        // On the next direct lock macOS may mirror the same pair into
+        // SystemDefault and Displays before delivering the lock event.
+        guard displays.isEmpty || (displays.count == 1 && selection(in: displays, group: monitor) == pair)
+        else { return store }
+        var combined = entry
+        combined["Idle"] = idle
+        guard selection(in: ["pair": combined], group: "pair") == pair else { return store }
+        store[groups[0]] = combined
+        if system.image == nil { store[groups[1]] = applied[groups[1]] }
+        store["Spaces"] = Object()
+        store["Displays"] = Object()
+        return store
     }
 
     private func choice(_ entry: Any?) -> Object? {
@@ -325,7 +487,7 @@ struct WallpaperSwitch {
         return try Data(contentsOf: index)
     }
 
-    private func replaceIndex(_ bytes: Data, whenCurrent expected: Data) throws {
+    private func replaceIndex(_ bytes: Data, whenCurrent expected: Data, stillCurrent: () -> Bool = { true }) throws {
         // Staging on the same volume preserves permissions and the store's extended attributes.
         let temp = index.deletingLastPathComponent().appendingPathComponent(".aerialmix-\(UUID().uuidString)")
         try fm.copyItem(at: index, to: temp)
@@ -340,15 +502,15 @@ struct WallpaperSwitch {
             try? file.close()
             throw error
         }
-        guard try readIndex() == expected else { throw Failure.concurrentChange }
+        guard try readIndex() == expected, stillCurrent() else { throw Failure.concurrentChange }
         if rename(temp.path, index.path) != 0 {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
     }
 
     private func activate(_ after: Data, replacing before: Data, refresh: Bool = true,
-                          commit: () throws -> Void = {}) throws {
-        try replaceIndex(after, whenCurrent: before)
+                          stillCurrent: () -> Bool = { true }, commit: () throws -> Void = {}) throws {
+        try replaceIndex(after, whenCurrent: before, stillCurrent: stillCurrent)
         do {
             if refresh { try reload() }
             let current = try decode(readIndex())
@@ -364,10 +526,11 @@ struct WallpaperSwitch {
         }
     }
 
-    private static func reloadServices() throws {
+    private static func reloadServices(catalogChanged: Bool) throws {
         // The extension caches entries.json. Limit SIGTERM to the two named processes
         // owned by this user. macOS launches replacements. Never quit System Settings.
-        for name in ["WallpaperAerialsExtension", "WallpaperAgent"] {
+        let services = catalogChanged ? ["WallpaperAerialsExtension", "WallpaperAgent"] : ["WallpaperAgent"]
+        for name in services {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
             p.arguments = ["-TERM", "-x", "-U", String(getuid()), name]

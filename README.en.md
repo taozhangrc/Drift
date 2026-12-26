@@ -25,9 +25,11 @@ Drift automatically selects English or Simplified Chinese based on your system l
 
 ## Wallpaper and screen saver
 
-With Desktop Image enabled, Drift sets the picture as a native static macOS wallpaper and the video as a separate Aerial screen saver. When you [lock your Mac](https://support.apple.com/en-us/guide/mac-help/mchl8e8b6a34/27/mac/27) with ⌃⌘Q, you may see a still image first. Playback starts when macOS enters screen saver mode. The transition back to your picture can differ from a linked Aerial.
+With a custom desktop image, macOS normally shows the picture until the screen saver starts. [Locking the Mac](https://support.apple.com/en-us/guide/mac-help/mchl8e8b6a34/27/mac/27) with ⌃⌘Q may leave that picture on screen.
 
-To play the video immediately, choose **Start Screen Saver** in **System Settings → Desktop & Dock → Hot Corners**. Your Lock Screen settings determine when a password is required. Drift leaves your timers, hot corners, and password settings unchanged. See [Apple’s screen saver guide](https://support.apple.com/en-us/guide/mac-help/mchl4b68853d/27/mac/27).
+To play the current video when you lock your Mac, put Drift in Applications and turn on **Play Video on Lock** in the lower-right settings menu. If macOS requires approval, follow the link to System Settings. You can keep launch at login off.
+
+This option applies only while your current video and photo match the pair saved in Drift. macOS starts a short-lived helper when you lock or unlock your Mac. It links the selected Aerial and refreshes the user’s wallpaper service on lock, then restores the photo on unlock. You may see a brief delay. The helper exits after each switch. It leaves your password settings, screen saver timer and hot corners unchanged. This feature depends on macOS 27 wallpaper settings and session notifications. Other versions and independent display setups may behave differently.
 
 **Turn Off Desktop Image** links the wallpaper and screen saver again and keeps your saved images. **Reset** removes only the current video’s image copy in Per Video mode or the shared copy in One Image mode.
 
@@ -35,7 +37,7 @@ Closing the window quits Drift unless Rotation is on. During rotation, Drift sta
 
 ## Restore and uninstall
 
-Before uninstalling, open settings in the lower-right corner and choose **Restore Original Wallpaper**. This restores your previous selection and removes Drift’s category from Wallpaper settings. Turn off launch at login if you enabled it.
+Before uninstalling, open settings in the lower-right corner and choose **Restore Original Wallpaper**. This restores your previous selection and removes Drift’s category from Wallpaper settings. Turn off **Play Video on Lock** and launch at login if you enabled them.
 
 Restoring keeps your library. To move an imported copy to the Trash, right-click the clip and choose **Remove Copy**. Drift includes no videos. It stores your library, preview audio, desktop images, and recovery records in `~/Library/Application Support/AerialMix/` for compatibility with earlier versions.
 

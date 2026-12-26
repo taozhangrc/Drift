@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.taozhangrc.Drift.LockPlayback</string>
+    <key>BundleProgram</key>
+    <string>Contents/Helpers/DriftLock</string>
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>ThrottleInterval</key>
+    <integer>1</integer>
+    <key>LaunchEvents</key>
+    <dict>
+        <key>com.apple.notifyd.matching</key>
+        <dict>
+            <key>unlock</key>
+            <dict>
+                <key>Notification</key>
+                <string>com.apple.sessionagent.screenIsUnlocked</string>
+            </dict>
+            <key>lock</key>
+            <dict>
+                <key>Notification</key>
+                <string>com.apple.sessionagent.screenIsLocked</string>
+            </dict>
+        </dict>
+    </dict>
+</dict>
+</plist>

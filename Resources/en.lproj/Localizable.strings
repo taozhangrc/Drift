@@ -91,6 +91,11 @@
 "settings.restore" = "Undo Wallpaper and Screen Saver Changes…";
 "settings.deselect" = "Deselect All";
 
+"lock.play" = "Play Video on Lock";
+"lock.hint" = "Play the video on lock and restore your photo on unlock. A helper runs briefly during each switch, even after you quit Drift.";
+"lock.approve" = "Allow in System Settings…";
+"lock.registrationFailed" = "Couldn’t change the Play Video on Lock setting. %@";
+
 "status.next" = "Next change  %@";
 "status.shuffle" = "System Aerial shuffle is on";
 "status.current" = "Current video  %@";
@@ -116,7 +121,7 @@
 "picture.savedWhileFixed" = "Saved for this video. Switch to Per Video to use it.";
 
 "wallpaper.confirm" = "Set “%@” as your wallpaper?";
-"wallpaper.explain" = "Drift will back up your wallpaper and screen saver settings, refresh the macOS wallpaper service, and pause rotation. With a custom desktop image, the video plays as a separate screen saver. You can restore your settings in Drift.";
+"wallpaper.explain" = "Drift will back up your settings, refresh the wallpaper and pause rotation. For a custom desktop image, enable Play Video on Lock in settings. You can restore the original wallpaper at any time.";
 "wallpaper.applied" = "Wallpaper set · %@";
 "wallpaper.selectTwo" = "Select at least two videos first.";
 "wallpaper.startMixed" = "Start mixed rotation?";
@@ -188,8 +193,8 @@
 "desktop.usePerVideo" = "Use Per-Video Images";
 "desktop.reset" = "Reset";
 "desktop.disable" = "Turn Off Desktop Image";
-"desktop.helpFixed" = "Your image stays on the desktop after you quit Drift. The video plays as a separate screen saver. macOS controls when it starts and how it transitions. Reset removes only the shared image. Turning off Desktop Image keeps your images.";
-"desktop.helpPerVideo" = "Your image stays on the desktop after you quit Drift. The video plays as a separate screen saver. macOS controls when it starts and how it transitions. Reset removes only this video’s image. Turning off Desktop Image keeps your images.";
+"desktop.helpFixed" = "Use one picture after unlocking. Enable Play Video on Lock in settings for video playback on lock. Reset removes only the shared picture. Turning off Desktop Image keeps your images.";
+"desktop.helpPerVideo" = "Show this video’s picture after unlocking. Enable Play Video on Lock in settings for video playback on lock. Reset removes only this picture. Turning off Desktop Image keeps your images.";
 
 "catalog.unsupported" = "The system’s Aerial catalog format has changed. Drift stopped syncing to protect your existing wallpapers.";
 "catalog.untitled" = "Apple Aerial";

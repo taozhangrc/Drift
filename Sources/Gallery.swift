@@ -433,7 +433,7 @@ private struct Controls: View {
 private struct Options: View {
     @ObservedObject var model: AppModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(L("settings.title")).font(.title3.bold())
                 Spacer()
@@ -469,14 +469,11 @@ private struct Options: View {
                 }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
                     .disabled(!model.canChangeLanguage)
             }
-            HStack {
-                Text(L("settings.login"))
-                Spacer()
-                Toggle(L("settings.login"), isOn: Binding(get: { model.autoLaunch }, set: { model.toggleLogin($0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            }
-            Text(L("settings.background"))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            switchRow(L("settings.login"), hint: L("settings.background"),
+                      isOn: Binding(get: { model.autoLaunch }, set: model.toggleLogin))
+            switchRow(L("lock.play"), hint: L("lock.hint"),
+                      isOn: Binding(get: { model.playOnLock }, set: model.setPlayOnLock),
+                      needsApproval: model.lockApprovalNeeded)
             Divider()
             VStack(alignment: .leading, spacing: 2) {
                 ToolbarAction(L("settings.sync"), "arrow.triangle.2.circlepath", size: 14, text: true) { model.sync() }
@@ -492,6 +489,24 @@ private struct Options: View {
         .id(model.language)
         .padding(20).frame(width: L10n.isChinese ? 355 : 380)
     }
+    private func switchRow(_ title: String, hint: String, isOn: Binding<Bool>,
+                           needsApproval: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer(minLength: 4)
+                if needsApproval {
+                    Button(L("lock.approve")) { model.openLockApproval() }
+                        .buttonStyle(.link).controlSize(.small).fixedSize()
+                }
+                Toggle(title, isOn: isOn)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+            }
+            Text(hint).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     func sources(_ title: String, _ clips: [Clip], _ count: Int) -> some View {
         HStack {
             Text(title)

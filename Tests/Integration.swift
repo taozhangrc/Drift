@@ -70,6 +70,132 @@ enum Integration {
         try check(image.width == 960 && image.height == 540, "Unexpected preview size")
     }
 
+    private static func lockTransitions(root: URL, library: Library, id: String, picture: String) throws {
+        let index = root.appendingPathComponent("Store/Index.plist")
+        let backup = library.backup.appendingPathComponent("WallpaperSwitch.plist")
+        let split = try Data(contentsOf: index)
+        let saved = try Data(contentsOf: backup)
+        defer { try? split.write(to: index, options: .atomic) }
+        let wall = WallpaperSwitch(backupDirectory: library.backup, root: root, reload: {})
+        try check(try !wall.transitionForLock(true, libraryRoot: library.root, stillCurrent: { false }) &&
+                  Data(contentsOf: index) == split, "Stale lock event changed the desktop")
+        try check(try wall.transitionForLock(true, libraryRoot: library.root), "Lock did not link the Aerial")
+        let linked = try Data(contentsOf: index)
+        try check(try linked != split && wall.currentAssetID() == id && wall.currentDesktopImage() == nil &&
+                  Data(contentsOf: backup) == saved, "Lock changed the selected video or original recovery point")
+        try check(try !wall.transitionForLock(true, libraryRoot: library.root) &&
+                  Data(contentsOf: index) == linked, "Repeated lock was not idempotent")
+        try check(try !wall.transitionForLock(false, libraryRoot: library.root, stillCurrent: { false }) &&
+                  Data(contentsOf: index) == linked, "Stale unlock event changed the Aerial")
+
+        let relaunched = WallpaperSwitch(backupDirectory: library.backup, root: root, reload: {})
+        try check(try relaunched.transitionForLock(false, libraryRoot: library.root), "Cold unlock failed")
+        try check(try relaunched.currentAssetID() == id && relaunched.currentDesktopImage()?.lastPathComponent == picture &&
+                  Data(contentsOf: index) == split && Data(contentsOf: backup) == saved, "Unlock lost the original pair")
+        try check(try !relaunched.transitionForLock(false, libraryRoot: library.root) &&
+                  Data(contentsOf: index) == split, "Repeated unlock was not idempotent")
+        let failing = WallpaperSwitch(backupDirectory: library.backup, root: root) {
+            throw WallpaperSwitch.Failure.reloadFailed
+        }
+        try mustReject("Failed renderer refresh on lock") {
+            try failing.transitionForLock(true, libraryRoot: library.root)
+        }
+        try check(try !wall.hasPendingUnlock && Data(contentsOf: index) == split,
+                  "Failed lock left an unfinished switch")
+        try check(try wall.transitionForLock(true, libraryRoot: library.root), "Fallback fixture lock failed")
+        try mustReject("Failed renderer refresh on unlock") {
+            try failing.transitionForLock(false, libraryRoot: library.root)
+        }
+        try check(try wall.hasPendingUnlock && wall.currentDesktopImage() == nil && wall.currentAssetID() == id,
+                  "Failed unlock lost the ability to retry")
+        var attempted = false
+        let recovered = try relaunched.transitionForLock(false, libraryRoot: library.root, applyImage: { _ in
+            attempted = true
+            throw WallpaperSwitch.Failure.unsupported
+        })
+        try check(try attempted && recovered && !wall.hasPendingUnlock && Data(contentsOf: index) == split &&
+                  Data(contentsOf: backup) == saved, "Failed native image call did not restore the previous desktop")
+        print("PASS · failed lock rollback, failed unlock retry and native image fallback")
+
+        try check(try relaunched.transitionForLock(true, libraryRoot: library.root), "Second lock failed")
+        let manual = try WallpaperRegression.fixture()
+        try manual.write(to: index, options: .atomic)
+        try check(try !relaunched.transitionForLock(false, libraryRoot: library.root) &&
+                  Data(contentsOf: index) == manual && Data(contentsOf: backup) == saved,
+                  "Unlock overwrote an independent wallpaper change or the original backup")
+        print("PASS · simulated lock, cold unlock, stale events, idempotence and manual override")
+
+        // NSWorkspace may record the desktop picture only inside the current Space.
+        // Reproduce that layout without invoking NSWorkspace or a real wallpaper service.
+        typealias Object = WallpaperRegression.Object
+        var baseline = try WallpaperRegression.decode(split)
+        guard let pair = baseline["AllSpacesAndDisplays"] as? Object, let idle = pair["Idle"] as? Object,
+              let other = try library.load().desktop?.images.values.first(where: { $0 != picture }),
+              let otherURL = DesktopImageStore(root: library.root).url(other) else {
+            throw MixError("Missing independent desktop fixtures")
+        }
+        baseline["Spaces"] = Object()
+        baseline["Displays"] = Object()
+        let cleanSplit = try WallpaperRegression.encode(baseline)
+        try cleanSplit.write(to: index, options: .atomic)
+        try check(try Data(contentsOf: index) == cleanSplit && wall.canPlayOnLock(libraryRoot: library.root) &&
+                  wall.transitionForLock(true, libraryRoot: library.root), "Initial workspace lock failed")
+        let displayID = UUID().uuidString
+        let linkedBase = try WallpaperRegression.decode(Data(contentsOf: index))
+        func workspaceLayout(_ display: Object, extraSpace: Bool = false) throws -> Data {
+            var layout = linkedBase
+            layout["AllSpacesAndDisplays"] = ["Type": "idle", "Idle": idle] as Object
+            let space: Object = ["Default": pair, "Displays": [displayID: display]]
+            var spaces = ["": space]
+            if extraSpace { spaces[UUID().uuidString] = space }
+            layout["Spaces"] = spaces
+            layout["Displays"] = Object()
+            return try WallpaperRegression.encode(layout)
+        }
+        var calls = 0
+        for cycle in 1...2 {
+            let locked = try WallpaperRegression.decode(Data(contentsOf: index))
+            for group in ["AllSpacesAndDisplays", "SystemDefault"] {
+                try check((locked[group] as? Object)?["Type"] as? String == "linked", "Aerial was not linked")
+            }
+            try check(["Spaces", "Displays"].allSatisfy { (locked[$0] as? Object ?? [:]).isEmpty },
+                      "Lock left stale per-space settings")
+            let expected = try workspaceLayout(pair)
+            let changed = try relaunched.transitionForLock(false, libraryRoot: library.root, applyImage: { url in
+                try check(url.lastPathComponent == picture, "Wrong picture sent to NSWorkspace")
+                calls += 1
+                try expected.write(to: index, options: .atomic)
+            })
+            try check(try changed && calls == cycle && wall.currentAssetID() == id &&
+                      wall.currentDesktopImage()?.lastPathComponent == picture &&
+                      wall.canPlayOnLock(libraryRoot: library.root), "Per-space desktop was not recognized")
+            if cycle == 1 {
+                var mirrored = try WallpaperRegression.decode(expected)
+                mirrored["SystemDefault"] = pair
+                mirrored["Displays"] = [displayID: pair]
+                try WallpaperRegression.encode(mirrored).write(to: index, options: .atomic)
+                try check(try wall.canPlayOnLock(libraryRoot: library.root) &&
+                          wall.transitionForLock(true, libraryRoot: library.root), "Mirrored display relock failed")
+            }
+        }
+        var mismatch = pair
+        let config = try WallpaperRegression.encode(["type": "imageFile", "url": ["relative": otherURL.absoluteString]])
+        let choice: Object = ["Provider": "com.apple.wallpaper.choice.image", "Configuration": config, "Files": [String]()]
+        mismatch["Desktop"] = ["Content": ["Choices": [choice]]]
+        var externalDisplay = try WallpaperRegression.decode(workspaceLayout(pair))
+        externalDisplay["SystemDefault"] = pair
+        externalDisplay["Displays"] = [displayID: mismatch]
+        for edited in [try workspaceLayout(pair, extraSpace: true), try workspaceLayout(mismatch),
+                       try WallpaperRegression.encode(externalDisplay)] {
+            try edited.write(to: index, options: .atomic)
+            try check(try !wall.canPlayOnLock(libraryRoot: library.root) &&
+                      !wall.transitionForLock(true, libraryRoot: library.root) && Data(contentsOf: index) == edited,
+                      "Lock overwrote an extra Space or a different display picture")
+        }
+        try check(try Data(contentsOf: backup) == saved, "Per-space lock rewrote the original backup")
+        print("PASS · simulated NSWorkspace unlock, per-space relock and external layout protection")
+    }
+
     private static func desktopChanges(_ initial: CollectionFile, engine: Engine, root: URL,
                                        clip: Clip, apple: [String]) async throws -> CollectionFile {
         let library = engine.library
@@ -96,6 +222,36 @@ enum Integration {
         try check(file.desktop == plan, "Desktop plan did not survive restart")
         try check(try restarted.currentAssetID() == clip.id && restarted.currentDesktopImage()?.lastPathComponent == second,
                   "Native settings did not survive restart")
+        func canPlay() -> Bool { restarted.canPlayOnLock(libraryRoot: library.root) }
+        try check(canPlay(), "Matching per-video desktop blocked lock playback after restart")
+        try lockTransitions(root: root, library: library, id: clip.id, picture: second)
+        guard let picture = images.url(second), let other = images.url(first) else { throw MixError("Missing pictures") }
+        for resource in [picture, root.appendingPathComponent("aerials/videos/\(clip.id).mov"),
+                         library.backup.appendingPathComponent("WallpaperSwitch.plist")] {
+            let parked = resource.appendingPathExtension("paused")
+            try fm.moveItem(at: resource, to: parked)
+            let allowed = canPlay()
+            try fm.moveItem(at: parked, to: resource)
+            try check(!allowed, "Lock playback allowed without " + resource.lastPathComponent)
+        }
+        var alternate = file
+        alternate.desktop?.mode = .system
+        try library.save(alternate)
+        try check(!canPlay(), "Disabled picture plan allowed lock playback")
+        alternate.desktop?.assign(first, to: clip.id)
+        alternate.desktop?.assign(second, to: apple[1])
+        try library.save(alternate)
+        try check(!canPlay(), "Picture differs from saved plan")
+        let external = WallpaperSwitch(backupDirectory: root.appendingPathComponent("External"), root: root, reload: {})
+        try external.select(assetID: clip.id, desktopImage: other)
+        try check(!canPlay(), "Manual image change bypassed the saved recovery record")
+        try external.select(assetID: apple[1], desktopImage: picture)
+        try check(!canPlay(), "Manual idle video change bypassed the saved recovery record")
+        try library.save(file)
+        try external.select(assetID: clip.id, desktopImage: clip.thumbnail)
+        try check(!external.canPlayOnLock(libraryRoot: library.root), "Picture outside the image store accepted")
+        try external.restore()
+        try check(canPlay(), "Restoring fixture resources did not re-enable playback")
         file = try reopened.setDesktop(file, plan: plan, currentID: clip.id)
         try check(try Data(contentsOf: index) == split, "Unchanged picture was reapplied")
 
@@ -114,10 +270,13 @@ enum Integration {
         file = try reopened.choose(file, id: apple[0], forRotation: false, explicit: true)
         try check(try wall.currentDesktopImage() == nil && wall.currentAssetID() == apple[0],
                   "A video without a picture must relink the desktop")
+        try check(!canPlay(), "Linked Aerial unexpectedly allowed lock playback")
+        try check(try !wall.transitionForLock(true, libraryRoot: library.root), "An unpaired Aerial was relinked")
         reopened.discardIfUnused(second)
         try check(images.url(second) != nil, "Lost another video's saved picture")
         plan.assign(fixed, to: nil)
         file = try engine.setDesktop(file, plan: plan, currentID: apple[0])
+        try check(canPlay(), "Matching fixed desktop blocked lock playback for an Apple Aerial")
         file = try reopened.choose(file, id: clip.id, forRotation: false, explicit: true)
         try check(try wall.currentDesktopImage()?.lastPathComponent == fixed, "Fixed image did not follow selection")
         plan.mode = .system
