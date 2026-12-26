@@ -25,7 +25,9 @@ Drift automatically selects English or Simplified Chinese based on your system l
 
 ## Wallpaper and screen saver
 
-With Desktop Image enabled, Drift sets the picture as a native static macOS wallpaper and the video as a separate Aerial screen saver. macOS controls whether playback starts immediately when you lock your Mac and how the screen changes when you unlock it. The transition can differ from linked mode, and you may see a brief switch between the video and the picture.
+With Desktop Image enabled, Drift sets the picture as a native static macOS wallpaper and the video as a separate Aerial screen saver. When you [lock your Mac](https://support.apple.com/en-us/guide/mac-help/mchl8e8b6a34/27/mac/27) with ⌃⌘Q, you may see a still image first. Playback starts when macOS enters screen saver mode. The transition back to your picture can differ from a linked Aerial.
+
+To play the video immediately, choose **Start Screen Saver** in **System Settings → Desktop & Dock → Hot Corners**. Your Lock Screen settings determine when a password is required. Drift leaves your timers, hot corners, and password settings unchanged. See [Apple’s screen saver guide](https://support.apple.com/en-us/guide/mac-help/mchl4b68853d/27/mac/27).
 
 **Turn Off Desktop Image** links the wallpaper and screen saver again and keeps your saved images. **Reset** removes only the current video’s image copy in Per Video mode or the shared copy in One Image mode.
 
