@@ -64,6 +64,8 @@ struct Rotation: Codable, Equatable, Sendable {
 
 struct CollectionFile: Codable, Sendable {
     var desktop: DesktopPlan?
+    var smoothDesktop: Bool?
+    var lockDisplayMinutes: Int?
     var items = [Recording]()
     var rotation = Rotation()
     var published = false

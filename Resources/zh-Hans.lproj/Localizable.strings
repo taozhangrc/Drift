@@ -86,15 +86,25 @@
 "settings.alternateHint" = "个人视频与 Apple 航拍交替切换。只选一组时，在组内随机切换。";
 "settings.shuffleHint" = "随机切换已选视频，每段视频轮到一次后再重新排列。";
 "settings.login" = "登录时打开 Drift";
-"settings.background" = "仅开启轮换时，关窗后 Drift 会留在菜单栏。退出后停止轮换，当前墙纸和屏保仍会保留。";
+"settings.background" = "轮换时，关窗后 Drift 留在菜单栏。退出即停止轮换。";
 "settings.sync" = "同步视频到系统墙纸";
 "settings.restore" = "还原墙纸和屏保设置…";
 "settings.deselect" = "取消全选";
 
-"lock.play" = "锁屏时播放视频";
-"lock.hint" = "锁屏切到视频，解锁恢复自选图。仅在切换时短暂运行助手，退出 Drift 后仍有效。";
+"lock.play" = "锁屏播放";
+"lock.off" = "仅屏保";
+"lock.onDemand" = "按需切换";
+"lock.smooth" = "流畅过渡";
+"lock.offHint" = "使用 macOS 默认行为，仅在屏保启动时播放视频。";
+"lock.onDemandHint" = "助手仅在锁屏和解锁时运行，切换可能短暂停顿。";
+"lock.smoothHint" = "独立轻量助手在后台仅显示图片，可退出 Drift。";
+"lock.display" = "锁屏亮屏时间";
+"lock.displaySystem" = "跟随系统";
+"lock.displayPower" = "接电时持续亮屏";
+"lock.displayHint" = "解锁后自动解除亮屏。无电池的 Mac 视为接电。";
+"lock.allow" = "前往授权…";
 "lock.approve" = "在系统设置中允许…";
-"lock.registrationFailed" = "无法更改「锁屏时播放视频」设置。%@";
+"lock.registrationFailed" = "无法更改「锁屏播放」设置。%@";
 
 "status.next" = "下次切换  %@";
 "status.shuffle" = "正在使用系统随机航拍";
@@ -121,7 +131,7 @@
 "picture.savedWhileFixed" = "已保存此视频的配图。切换到「按视频」后生效。";
 
 "wallpaper.confirm" = "将「%@」设为墙纸？";
-"wallpaper.explain" = "Drift 会备份原设置、刷新系统墙纸并暂停轮换。配有自选图时，可在设置中开启「锁屏时播放视频」。原墙纸可随时恢复。";
+"wallpaper.explain" = "Drift 会备份原设置、刷新系统墙纸并暂停轮换。配有自选图时，可在设置中选择锁屏播放方式。原墙纸可随时恢复。";
 "wallpaper.applied" = "已设为墙纸 · %@";
 "wallpaper.selectTwo" = "请先勾选至少两段视频。";
 "wallpaper.startMixed" = "开启混合轮换？";
@@ -193,8 +203,8 @@
 "desktop.usePerVideo" = "启用按视频显示";
 "desktop.reset" = "重置为原生";
 "desktop.disable" = "停用解锁图";
-"desktop.helpFixed" = "解锁后使用同一张图片。要在锁屏时播放视频，请在设置中开启「锁屏时播放视频」。重置只移除通用图，停用会保留图片。";
-"desktop.helpPerVideo" = "解锁后显示当前视频的配图。要在锁屏时播放视频，请在设置中开启「锁屏时播放视频」。重置只移除此视频的配图，停用会保留图片。";
+"desktop.helpFixed" = "可在设置中选择锁屏播放方式。重置只移除通用图，停用会保留图片。";
+"desktop.helpPerVideo" = "可在设置中选择锁屏播放方式。重置只移除此视频的配图，停用会保留图片。";
 
 "catalog.unsupported" = "系统航拍清单格式已改变。为保护现有墙纸，已停止同步。";
 "catalog.untitled" = "苹果航拍";

@@ -44,6 +44,16 @@ xcrun swiftc -swift-version 5 -O -whole-module-optimization -parse-as-library \
 xcrun strip -x "$helper"
 codesign --force -s - --timestamp=none "$helper"
 
+desktop="$app/Contents/Helpers/DriftDesktop"
+cp DesktopHelper/io.github.taozhangrc.Drift.Desktop.plist "$agent/"
+plutil -lint "$agent/io.github.taozhangrc.Drift.Desktop.plist"
+xcrun swiftc -swift-version 5 -O -whole-module-optimization -parse-as-library \
+  -target "arm64-apple-macosx$minimum" -file-prefix-map "$PWD=." \
+  -module-cache-path "$scratch/modules" -Xlinker -dead_strip \
+  DesktopHelper/*.swift Sources/{AerialCatalog,DesktopImageStore,DesktopPlan,Localization,WallpaperSwitch}.swift -o "$desktop"
+xcrun strip -x "$desktop"
+codesign --force -s - --timestamp=none "$desktop"
+
 xcrun swiftc -swift-version 5 -O -whole-module-optimization -parse-as-library \
   -target "arm64-apple-macosx$minimum" -file-prefix-map "$PWD=." \
   -module-cache-path "$scratch/modules" Sources/*.swift -o "$app/Contents/MacOS/Drift"

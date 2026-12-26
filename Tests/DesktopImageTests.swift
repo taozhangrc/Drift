@@ -1,4 +1,6 @@
 import Foundation
+import IOSurface
+import CoreVideo
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -27,12 +29,37 @@ struct DesktopImageTests {
         let library = scratch.appendingPathComponent("Library")
         let store = DesktopImageStore(root: library)
         let png = scratch.appendingPathComponent("Pattern.PNG")
+        try displaySurface()
         try await copies(store, png, scratch)
         try await snapshots(store, scratch)
         try await safety(store, library, png, scratch)
         try check(try fm.contentsOfDirectory(atPath: library.appendingPathComponent("DesktopImages").path).isEmpty,
                   "Temporary files left behind")
         print("PASS · no temporary or orphaned images in fixture library")
+    }
+
+    static func displaySurface() throws {
+        let space = CGColorSpace(name: CGColorSpace.itur_709)!
+        let info = CGBitmapInfo.byteOrder16Little.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard let context = CGContext(data: nil, width: 37, height: 5, bitsPerComponent: 16,
+                                      bytesPerRow: 0, space: space, bitmapInfo: info) else { throw Failure("RGB fixture") }
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 37, height: 5))
+        context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 37, height: 1))
+        guard let image = context.makeImage(), let surface = PhotoSurface.make(image),
+              surface.lock(options: .readOnly, seed: nil) == 0 else { throw Failure("Packed surface unavailable") }
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        try check(surface.width == 37 && surface.height == 5 && surface.pixelFormat == kCVPixelFormatType_ARGB2101010LEPacked,
+                  "Lost high-depth pixels")
+        try check(IOSurfaceCopyValue(surface, kIOSurfaceColorSpace) != nil, "Lost color space")
+        try check(surface.baseAddress.load(as: UInt32.self) == 0xfff00000 &&
+                  surface.baseAddress.advanced(by: 4 * surface.bytesPerRow + 36 * 4).load(as: UInt32.self) == 0xc00003ff,
+                  "Wrong component order, orientation or row stride")
+        context.clear(CGRect(x: 0, y: 0, width: 3, height: 3))
+        guard let transparent = context.makeImage(), let rgba = PhotoSurface.make(transparent) else { throw Failure("Alpha fixture") }
+        try check(rgba.pixelFormat == kCVPixelFormatType_64RGBALE, "Transparent photo flattened")
+        print("PASS · single display buffer, 10-bit color, orientation, padded rows and alpha")
     }
 
     static func copies(_ store: DesktopImageStore, _ png: URL, _ scratch: URL) async throws {

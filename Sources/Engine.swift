@@ -54,6 +54,28 @@ struct Engine {
         images.remove(name)
     }
 
+    /// Switch the presentation once, never on each lock. Keep the original
+    /// restore point and the complete rotation schedule across mode changes.
+    func setSmoothDesktop(_ old: CollectionFile, enabled: Bool, currentID: String?) throws -> CollectionFile {
+        guard (old.smoothDesktop == true) != enabled else { return old }
+        var next = old
+        next.smoothDesktop = enabled ? true : nil
+        if let id = currentID, wallpaper.hasBackup, let name = old.desktop?.image(for: id),
+           UUID(uuidString: id) != nil {
+            guard try wallpaper.currentAssetID() == id else { throw WallpaperSwitch.Failure.concurrentChange }
+            let image = try desktopImage(name)
+            let desired = enabled ? nil : image
+            if try wallpaper.currentDesktopImage()?.standardizedFileURL != desired?.standardizedFileURL {
+                try wallpaper.select(assetID: id, desktopImage: desired, expectedCurrentID: id) {
+                    try library.save(next)
+                }
+                return next
+            }
+        }
+        try library.save(next)
+        return next
+    }
+
     func setDesktop(_ old: CollectionFile, plan: DesktopPlan, currentID: String?) throws -> CollectionFile {
         guard try wallpaper.currentAssetID() == currentID else { throw WallpaperSwitch.Failure.concurrentChange }
         let previous = old.desktop ?? DesktopPlan()
@@ -64,7 +86,8 @@ struct Engine {
         // Editing a different video's saved picture must not reapply the current
         // wallpaper. Re-selecting an existing mode can migrate a legacy plan.
         let apply = before != after || (after != nil && (plan.mode != previous.mode || plan == previous))
-        let desired = apply ? try desktopImage(after) : nil
+        let picture = apply ? try desktopImage(after) : nil
+        let desired = old.smoothDesktop == true ? nil : picture
         if let id = currentID, apply,
            try wallpaper.currentDesktopImage()?.resolvingSymlinksInPath().path != desired?.resolvingSymlinksInPath().path {
             try wallpaper.select(assetID: id, desktopImage: desired, allowManualOverride: false,
@@ -95,7 +118,8 @@ struct Engine {
         if forRotation { next.rotation.applied(id, at: now) }
         else { next.rotation.pause(); next.rotation.last = id }
         do {
-            try wallpaper.select(assetID: id, desktopImage: picture, allowManualOverride: explicit,
+            try wallpaper.select(assetID: id, desktopImage: file.smoothDesktop == true ? nil : picture,
+                                 allowManualOverride: explicit,
                                  expectedCurrentID: explicit ? nil : current) {
                 try library.save(next)
             }

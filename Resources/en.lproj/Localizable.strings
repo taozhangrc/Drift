@@ -86,15 +86,25 @@
 "settings.alternateHint" = "Alternate between your videos and Apple Aerials. If you select only one group, Drift shuffles that group.";
 "settings.shuffleHint" = "Drift switches videos in random order. Each video is selected once before the list reshuffles.";
 "settings.login" = "Open Drift at Login";
-"settings.background" = "Only rotation keeps Drift in the menu bar when you close the window. Quitting stops rotation and keeps your wallpaper and screen saver.";
+"settings.background" = "Rotation runs in the menu bar until you quit Drift.";
 "settings.sync" = "Sync Videos to Wallpaper Settings";
 "settings.restore" = "Undo Wallpaper and Screen Saver Changes…";
 "settings.deselect" = "Deselect All";
 
-"lock.play" = "Play Video on Lock";
-"lock.hint" = "Play the video on lock and restore your photo on unlock. A helper runs briefly during each switch, even after you quit Drift.";
+"lock.play" = "Lock Screen Video";
+"lock.off" = "Screen Saver Only";
+"lock.onDemand" = "On Demand";
+"lock.smooth" = "Smooth Transition";
+"lock.offHint" = "macOS controls screen saver playback as usual.";
+"lock.onDemandHint" = "A helper runs as needed. Switching may pause briefly.";
+"lock.smoothHint" = "A small background helper shows only images. Drift can quit.";
+"lock.display" = "Keep Lock Screen On";
+"lock.displaySystem" = "System Default";
+"lock.displayPower" = "Always on AC Power";
+"lock.displayHint" = "Ends on unlock. Macs without batteries count as plugged in.";
+"lock.allow" = "Allow…";
 "lock.approve" = "Allow in System Settings…";
-"lock.registrationFailed" = "Couldn’t change the Play Video on Lock setting. %@";
+"lock.registrationFailed" = "Couldn’t change the Lock Screen Video setting. %@";
 
 "status.next" = "Next change  %@";
 "status.shuffle" = "System Aerial shuffle is on";
@@ -121,7 +131,7 @@
 "picture.savedWhileFixed" = "Saved for this video. Switch to Per Video to use it.";
 
 "wallpaper.confirm" = "Set “%@” as your wallpaper?";
-"wallpaper.explain" = "Drift will back up your settings, refresh the wallpaper and pause rotation. For a custom desktop image, enable Play Video on Lock in settings. You can restore the original wallpaper at any time.";
+"wallpaper.explain" = "Drift will back up your settings, refresh the wallpaper and pause rotation. For custom images, choose a Lock Screen Video mode in settings. You can restore your original wallpaper at any time.";
 "wallpaper.applied" = "Wallpaper set · %@";
 "wallpaper.selectTwo" = "Select at least two videos first.";
 "wallpaper.startMixed" = "Start mixed rotation?";
@@ -193,8 +203,8 @@
 "desktop.usePerVideo" = "Use Per-Video Images";
 "desktop.reset" = "Reset";
 "desktop.disable" = "Turn Off Desktop Image";
-"desktop.helpFixed" = "Use one picture after unlocking. Enable Play Video on Lock in settings for video playback on lock. Reset removes only the shared picture. Turning off Desktop Image keeps your images.";
-"desktop.helpPerVideo" = "Show this video’s picture after unlocking. Enable Play Video on Lock in settings for video playback on lock. Reset removes only this picture. Turning off Desktop Image keeps your images.";
+"desktop.helpFixed" = "Choose Lock Screen Video in settings. Reset removes only the shared image. Turning off Desktop Image keeps your images.";
+"desktop.helpPerVideo" = "Choose Lock Screen Video in settings. Reset removes only this video’s image. Turning off Desktop Image keeps your images.";
 
 "catalog.unsupported" = "The system’s Aerial catalog format has changed. Drift stopped syncing to protect your existing wallpapers.";
 "catalog.untitled" = "Apple Aerial";

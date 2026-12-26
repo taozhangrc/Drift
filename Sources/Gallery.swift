@@ -432,6 +432,15 @@ private struct Controls: View {
 
 private struct Options: View {
     @ObservedObject var model: AppModel
+
+    private var lockHint: String {
+        switch model.lockMode {
+        case .off: L("lock.offHint")
+        case .onDemand: L("lock.onDemandHint")
+        case .smooth: L("lock.smoothHint")
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -469,11 +478,33 @@ private struct Options: View {
                 }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
                     .disabled(!model.canChangeLanguage)
             }
-            switchRow(L("settings.login"), hint: L("settings.background"),
-                      isOn: Binding(get: { model.autoLaunch }, set: model.toggleLogin))
-            switchRow(L("lock.play"), hint: L("lock.hint"),
-                      isOn: Binding(get: { model.playOnLock }, set: model.setPlayOnLock),
-                      needsApproval: model.lockApprovalNeeded)
+            settingRow(L("settings.login"), hint: L("settings.background")) {
+                Toggle(L("settings.login"), isOn: Binding(get: { model.autoLaunch }, set: model.toggleLogin))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+            }
+            settingRow(L("lock.play"), hint: lockHint) {
+                if model.lockApprovalNeeded {
+                    Button(L("lock.allow")) { model.openLockApproval() }
+                        .buttonStyle(.link).controlSize(.small).fixedSize()
+                        .help(L("lock.approve")).accessibilityLabel(L("lock.approve"))
+                }
+                Picker(L("lock.play"), selection: Binding(get: { model.lockMode }, set: model.setLockMode)) {
+                    Text(L("lock.off")).tag(LockMode.off)
+                    Text(L("lock.onDemand")).tag(LockMode.onDemand)
+                    Text(L("lock.smooth")).tag(LockMode.smooth)
+                }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
+            }
+            if model.lockMode == .smooth {
+                settingRow(L("lock.display"), hint: L("lock.displayHint")) {
+                    Picker(L("lock.display"), selection: Binding(get: { model.lockDisplayMinutes },
+                                                                set: model.setLockDisplayMinutes)) {
+                        Text(L("lock.displaySystem")).tag(0)
+                        Text(AppModel.duration(5)).tag(5)
+                        Text(AppModel.duration(15)).tag(15)
+                        Text(L("lock.displayPower")).tag(-1)
+                    }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
+                }
+            }
             Divider()
             VStack(alignment: .leading, spacing: 2) {
                 ToolbarAction(L("settings.sync"), "arrow.triangle.2.circlepath", size: 14, text: true) { model.sync() }
@@ -489,20 +520,15 @@ private struct Options: View {
         .id(model.language)
         .padding(20).frame(width: L10n.isChinese ? 355 : 380)
     }
-    private func switchRow(_ title: String, hint: String, isOn: Binding<Bool>,
-                           needsApproval: Bool = false) -> some View {
+    private func settingRow<Control: View>(_ title: String, hint: String,
+                                           @ViewBuilder control: () -> Control) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            HStack(spacing: 6) {
                 Text(title)
                 Spacer(minLength: 4)
-                if needsApproval {
-                    Button(L("lock.approve")) { model.openLockApproval() }
-                        .buttonStyle(.link).controlSize(.small).fixedSize()
-                }
-                Toggle(title, isOn: isOn)
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            }
-            Text(hint).font(.callout).foregroundStyle(.secondary)
+                control()
+            }.disabled(model.busy)
+            Text(hint).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

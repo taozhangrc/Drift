@@ -224,6 +224,37 @@ enum Integration {
                   "Native settings did not survive restart")
         func canPlay() -> Bool { restarted.canPlayOnLock(libraryRoot: library.root) }
         try check(canPlay(), "Matching per-video desktop blocked lock playback after restart")
+        do {
+            // Switching modes updates native timestamps. Preserve this fixture byte-for-byte.
+            let saved = try [index, library.backup.appendingPathComponent("WallpaperSwitch.plist"),
+                             library.root.appendingPathComponent("Library.json")].map { ($0, try Data(contentsOf: $0)) }
+            defer { for (url, bytes) in saved { try? bytes.write(to: url, options: .atomic) } }
+            var smooth = try engine.setSmoothDesktop(file, enabled: true, currentID: clip.id)
+            let native = try Data(contentsOf: index)
+            try check(try smooth.smoothDesktop == true && library.load().smoothDesktop == true &&
+                      wall.managedLinkedID() == clip.id && wall.currentDesktopImage() == nil && !canPlay(),
+                      "Smooth desktop did not retain a linked Aerial")
+            var edited = plan
+            edited.assign(second, to: nil) // Keep the original image while changing the per-video picture.
+            edited.assign(first, to: clip.id)
+            var shared = edited
+            shared.mode = .fixed
+            for variant in [edited, shared, plan] {
+                smooth = try engine.setDesktop(smooth, plan: variant, currentID: clip.id)
+                try check(try library.load().desktop == variant && Data(contentsOf: index) == native,
+                          "Smooth picture edit rewrote the linked wallpaper")
+            }
+            for id in [apple[1], clip.id] {
+                smooth = try engine.choose(smooth, id: id, forRotation: false, explicit: true)
+                try check(try wall.managedLinkedID() == id && wall.currentDesktopImage() == nil && !canPlay(),
+                          "Smooth selection lost the native link")
+            }
+            let restored = try engine.setSmoothDesktop(smooth, enabled: false, currentID: clip.id)
+            try check(try restored.smoothDesktop != true && restored.rotation == file.rotation &&
+                      wall.currentAssetID() == clip.id && wall.currentDesktopImage()?.lastPathComponent == second &&
+                      canPlay(), "Leaving smooth mode lost the original desktop, video or schedule")
+            print("PASS · smooth picture edits, linked selection and native split restoration")
+        }
         try lockTransitions(root: root, library: library, id: clip.id, picture: second)
         guard let picture = images.url(second), let other = images.url(first) else { throw MixError("Missing pictures") }
         for resource in [picture, root.appendingPathComponent("aerials/videos/\(clip.id).mov"),

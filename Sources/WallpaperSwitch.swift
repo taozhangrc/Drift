@@ -59,6 +59,18 @@ struct WallpaperSwitch {
         selection(in: try layout(readIndex()), group: groups[0])?.image
     }
 
+    /// The overlay belongs only on a linked Aerial selected through Drift.
+    func managedLinkedID() throws -> String? {
+        guard let snapshot = try readSnapshot() else { return nil }
+        let store = try decode(readIndex())
+        guard matches(store, snapshot: snapshot),
+              let pair = selection(in: store, group: groups[0]), pair.image == nil,
+              UUID(uuidString: pair.id) != nil,
+              (store["Spaces"] as? Object)?.isEmpty != false,
+              (store["Displays"] as? Object)?.isEmpty != false else { return nil }
+        return pair.id
+    }
+
     /// Only request playback for a complete, unchanged pair created by Drift.
     /// A user's new desktop or screen saver choice always takes precedence.
     func canPlayOnLock(libraryRoot: URL) -> Bool {
@@ -67,13 +79,13 @@ struct WallpaperSwitch {
     }
 
     private func canPlayOnLock(_ current: Object, libraryRoot: URL) -> Bool {
-        struct SavedSettings: Decodable { let desktop: DesktopPlan }
+        struct SavedSettings: Decodable { let desktop: DesktopPlan; let smoothDesktop: Bool? }
         guard let snapshot = try? readSnapshot(),
               matches(current, snapshot: snapshot),
               let pair = selection(in: current, group: groups[0]), let image = pair.image,
               UUID(uuidString: pair.id) != nil,
               let data = try? Data(contentsOf: libraryRoot.appendingPathComponent("Library.json")),
-              let settings = try? JSONDecoder().decode(SavedSettings.self, from: data),
+              let settings = try? JSONDecoder().decode(SavedSettings.self, from: data), settings.smoothDesktop != true,
               let name = settings.desktop.image(for: pair.id), name == image.lastPathComponent,
               UUID(uuidString: image.deletingPathExtension().lastPathComponent) != nil,
               image == libraryRoot.appendingPathComponent("DesktopImages").appendingPathComponent(name).standardizedFileURL

@@ -17,7 +17,7 @@ scratch="$(mktemp -d /private/tmp/Drift-tests.XXXXXXXX)"
 trap 'rm -rf -- "$scratch"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library -module-cache-path "$scratch/modules" \
     Sources/{Localization,DesktopPlan,Library,Engine,AerialCatalog,WallpaperSwitch,VideoImport,PreviewAudio,DesktopImageStore}.swift \
-    Tests/*.swift -o "$scratch/test"
+    DesktopHelper/PhotoSurface.swift Tests/*.swift -o "$scratch/test"
 cp -R Resources/*.lproj "$scratch/"
 
 make_audio() {
