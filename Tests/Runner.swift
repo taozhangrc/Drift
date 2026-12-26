@@ -18,7 +18,11 @@ enum Runner {
                 throw MixError("Unexpected fixture directory.")
             }
             switch suite {
-            case "catalog": try CatalogRegression.run(in: root)
+            case "localization": try LocalizationTests.run(resources: scratch)
+            case "catalog":
+                try LocalizationTests.forEachLanguage { language in
+                    try CatalogRegression.run(in: root.appendingPathComponent(language.rawValue, isDirectory: true))
+                }
             case "wallpaper": try WallpaperRegression.run(in: root)
             case "integration": try await Integration.run(in: root)
             case "audio": try await PreviewAudioTests.run(in: root)

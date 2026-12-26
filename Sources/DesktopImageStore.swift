@@ -40,7 +40,7 @@ struct DesktopImageStore: Sendable {
     /// Walk a new path one component at a time. Never create children through
     /// a symlink. All mutations use the resulting directory descriptor.
     private func directoryFD(create: Bool) throws -> Int32 {
-        let error = Failure("无法安全访问桌面图片目录，请检查目录权限或符号链接。")
+        let error = Failure(L("image.folder"))
         guard root.isFileURL, root.path.hasPrefix("/"), root.path != "/" else { throw error }
         let flags = O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC
         var fd = open("/", flags)
@@ -78,7 +78,7 @@ struct DesktopImageStore: Sendable {
     }
 
     private static func readHandle(_ source: URL) throws -> FileHandle {
-        let error = Failure("请选择本机上的普通文件，不支持符号链接。")
+        let error = Failure(L("image.local"))
         guard source.isFileURL else { throw error }
         let fd = open(source.path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW_ANY)
         guard fd >= 0 else { throw error }
@@ -106,7 +106,7 @@ struct DesktopImageStore: Sendable {
               type == expected || type.conforms(to: expected) || expected.conforms(to: type),
               CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) != nil,
               CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else {
-            throw Failure("无法解码图片，或扩展名与图片内容不符。")
+            throw Failure(L("image.invalid"))
         }
     }
 
@@ -115,7 +115,7 @@ struct DesktopImageStore: Sendable {
         let source = Self.normalized(source)
         let ext = source.pathExtension
         guard Self.extensions.contains(ext.lowercased()) else {
-            throw Failure("请选择 PNG、JPEG、HEIC、TIFF、WebP 等图片。")
+            throw Failure(L("image.format"))
         }
         let input = try Self.readHandle(source)
         defer { try? input.close() }
@@ -124,7 +124,7 @@ struct DesktopImageStore: Sendable {
         let name = UUID().uuidString + "." + ext
         let temporary = "." + name + ".part"
         let writer = openat(fd, temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
-        guard writer >= 0 else { throw Failure("无法创建临时图片。") }
+        guard writer >= 0 else { throw Failure(L("image.temporary")) }
         defer { _ = unlinkat(fd, temporary, 0) }
         let output = FileHandle(fileDescriptor: writer, closeOnDealloc: true)
         while let chunk = try input.read(upToCount: 1_048_576), !chunk.isEmpty {
@@ -136,14 +136,14 @@ struct DesktopImageStore: Sendable {
         try Self.validate(directory.appendingPathComponent(temporary), ext: ext)
         try Task.checkCancellation()
         guard regular(fd, temporary), renameatx_np(fd, temporary, fd, name, UInt32(RENAME_EXCL)) == 0 else {
-            throw Failure("无法保存桌面图片，已有图片未更改。")
+            throw Failure(L("image.save"))
         }
         return name
     }
 
     func capture(movie: URL, at seconds: Double) async throws -> String {
         try Task.checkCancellation()
-        guard seconds.isFinite else { throw Failure("请选择有效的视频时间。") }
+        guard seconds.isFinite else { throw Failure(L("image.time")) }
         let movie = Self.normalized(movie)
         let handle = try Self.readHandle(movie)
         try handle.close()
@@ -152,11 +152,11 @@ struct DesktopImageStore: Sendable {
             AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue
         ])
         guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-            throw Failure("找不到可用的视频轨道。")
+            throw Failure(L("image.track"))
         }
         let (range, canSeek, segments) = try await track.load(.timeRange, .canProvideSampleCursors, .segments)
         guard range.start.isNumeric, range.end.isNumeric, range.duration > .zero else {
-            throw Failure("无法读取视频时长。")
+            throw Failure(L("image.duration"))
         }
         // Resolve the last displayed sample by presentation time, including B-frames
         // and variable frame rates. The end of a track is an exclusive boundary.
@@ -193,9 +193,9 @@ struct DesktopImageStore: Sendable {
         defer { try? fm.removeItem(at: scratch) }
         let png = scratch.appendingPathComponent("frame.png")
         guard let destination = CGImageDestinationCreateWithURL(png as CFURL, UTType.png.identifier as CFString, 1, nil)
-        else { throw Failure("无法创建截图。") }
+        else { throw Failure(L("image.capture")) }
         CGImageDestinationAddImage(destination, frame, nil)
-        guard CGImageDestinationFinalize(destination) else { throw Failure("无法写入 PNG 截图。") }
+        guard CGImageDestinationFinalize(destination) else { throw Failure(L("image.png")) }
         try Task.checkCancellation()
         return try await copy(from: png)
     }

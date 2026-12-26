@@ -39,7 +39,8 @@ enum CatalogRegression {
         }
 
         let built = try video("Apple"), a = try video("海边"), b = try video("山间")
-        let apple: Item = ["id": built.id, "url-4K-SDR-240FPS": "https://sylvan.apple.com/sample.mov"]
+        let apple: Item = ["id": built.id, "url-4K-SDR-240FPS": "https://sylvan.apple.com/sample.mov",
+                           "localizedNameKey": "SAMPLE_NAME", "accessibilityLabel": "Coastline"]
         let original: Item = ["version": 1, "categories": [], "assets": [apple], "custom": "unrelated"]
         let data = try JSONSerialization.data(withJSONObject: original)
         try data.write(to: manifest)
@@ -49,13 +50,26 @@ enum CatalogRegression {
         try JSONSerialization.data(withJSONObject: newer).write(to: bundled)
         try fm.createDirectory(at: deployed(built).deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.copyItem(at: built.movie, to: deployed(built))
+        try expect(catalog.downloaded().first?.title == "Coastline", "use Apple's accessible title without translations")
+        let localization = dir.appendingPathComponent("TVIdleScreenStrings.bundle/Contents/Resources/Localizable.nocache.loctable")
+        try fm.createDirectory(at: localization.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let names = ["zh_CN": ["SAMPLE_NAME": "海岸日出"], "en": ["SAMPLE_NAME": "Coastal Sunrise"]]
+        try PropertyListSerialization.data(fromPropertyList: names, format: .binary, options: 0).write(to: localization)
+        try expect(catalog.downloaded().first?.title == (L10n.isChinese ? "海岸日出" : "Coastal Sunrise"),
+                   "prefer localized Apple titles")
         try expect(!catalog.sync([]), "empty library leaves the manifest untouched")
         try expect(catalog.sync([a,b]), "publish")
         let published = try read()
         let group = (published["categories"] as? [Item])?.first { ($0["id"] as? String) == AerialCatalog.categoryID }
-        expect(group?["localizedNameKey"] as? String == "Drift · 我的视频" &&
+        let groupTitle = L10n.isChinese ? "Drift · 我的视频" : "Drift · My Videos"
+        let childTitle = L10n.isChinese ? "我的视频" : "My Videos"
+        let child = (group?["subcategories"] as? [Item])?.first
+        expect(group?["localizedNameKey"] as? String == groupTitle &&
+               child?["localizedNameKey"] as? String == childTitle &&
                group?["localizedDescriptionKey"] as? String == "Drift", "publish Drift label under the existing category ID")
         let personal = (published["assets"] as? [Item] ?? []).filter { ($0["categories"] as? [String]) == [AerialCatalog.categoryID] }
+        expect(personal.compactMap { $0["localizedNameKey"] as? String } == [a.title, b.title],
+               "keep personal video titles in their original language")
         expect(personal.count == 2 && personal.allSatisfy { $0["includeInShuffle"] as? Bool == false },
                "do not change Apple's shuffle pool")
         try expect((published["version"] as? Int) == 3 && (published["assets"] as? [Item])?.count == 4 &&

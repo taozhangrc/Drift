@@ -4,11 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { echo "Usage: Tests/run.sh [catalog|wallpaper|integration|audio|images]"; }
+usage() { echo "Usage: Tests/run.sh [localization|catalog|wallpaper|integration|audio|images]"; }
 if (( $# > 1 )); then usage >&2; exit 2; fi
 case "${1-all}" in
-    all) suites=(catalog wallpaper integration audio images) ;;
-    catalog|wallpaper|integration|audio|images) suites=("$1") ;;
+    all) suites=(localization catalog wallpaper integration audio images) ;;
+    localization|catalog|wallpaper|integration|audio|images) suites=("$1") ;;
     -h|--help) usage; exit ;;
     *) usage >&2; exit 2 ;;
 esac
@@ -16,8 +16,9 @@ esac
 scratch="$(mktemp -d /private/tmp/Drift-tests.XXXXXXXX)"
 trap 'rm -rf -- "$scratch"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library -module-cache-path "$scratch/modules" \
-    Sources/{Library,Engine,AerialCatalog,WallpaperSwitch,VideoImport,PreviewAudio,DesktopImageStore}.swift \
+    Sources/{Localization,Library,Engine,AerialCatalog,WallpaperSwitch,VideoImport,PreviewAudio,DesktopImageStore}.swift \
     Tests/*.swift -o "$scratch/test"
+cp -R Resources/*.lproj "$scratch/"
 
 make_audio() {
     local dir="$1" variant delay codec

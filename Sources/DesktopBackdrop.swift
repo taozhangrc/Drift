@@ -87,7 +87,7 @@ final class DesktopBackdrop: NSObject {
         guard revision == token, url != nil else { return }
         work = nil
         guard let result else {
-            fail("无法读取解锁后的桌面图片。请重新选择可用的本地图片。")
+            fail(L("backdrop.read"))
             return
         }
         image = result
@@ -107,7 +107,7 @@ final class DesktopBackdrop: NSObject {
         guard let image else { return }
         let desktop = Int(CGWindowLevelForKey(.desktopWindow))
         guard desktop + 1 < Int(CGWindowLevelForKey(.desktopIconWindow)) else {
-            fail("当前系统没有可用的桌面图层，已保留系统墙纸。")
+            fail(L("backdrop.unavailable"))
             return
         }
         removeWindows()

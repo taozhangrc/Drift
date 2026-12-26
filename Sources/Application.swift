@@ -19,6 +19,7 @@ final class AerialApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
     func applicationDidFinishLaunching(_ notification: Notification) {
         model = AppModel()
         model.statusChanged = { [weak self] in self?.updateMenuBar() }
+        model.languageChanged = { [weak self] in self?.menuBar() }
         let rect = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 850)
         let size = NSSize(width: min(1120, rect.width - 58), height: min(816, rect.height - 44))
         let win = NSWindow(contentRect: NSRect(origin: .zero, size: size),
@@ -92,7 +93,7 @@ final class AerialApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if model?.busy == true {
             show()
-            model?.say("正在处理视频或墙纸，请等待完成或先取消导入。")
+            model?.say(L("menu.busy"))
             return .terminateCancel
         }
         return .terminateNow
@@ -103,6 +104,14 @@ final class AerialApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
     @objc private func pause() { model.pause(); show() }
     @objc private func disableImage() { model.useDesktopMode(.system) }
     @objc private func openSettings() { openWallpapers() }
+    @objc private func setLanguage(_ sender: NSMenuItem) {
+        guard let language = sender.representedObject as? AppLanguage else { return }
+        model.setLanguage(language)
+    }
+
+    @objc func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(setLanguage(_:)) || model.canChangeLanguage
+    }
 
     private func action(_ name: String, _ selector: Selector, _ key: String = "") -> NSMenuItem {
         let item = NSMenuItem(title: name, action: selector, keyEquivalent: key)
@@ -131,22 +140,22 @@ final class AerialApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
         info.isEnabled = false
         menu.addItem(info)
         menu.addItem(.separator())
-        menu.addItem(action("打开 Drift", #selector(show)))
+        menu.addItem(action(L("menu.open"), #selector(show)))
         if model.rotation.enabled {
-            let next = action("立即切换", #selector(advance))
+            let next = action(L("menu.next"), #selector(advance))
             next.isEnabled = !model.busy
             menu.addItem(next)
-            let stop = action("暂停轮换", #selector(pause))
+            let stop = action(L("rotation.pause"), #selector(pause))
             stop.isEnabled = !model.busy
             menu.addItem(stop)
         }
         if model.desktop.mode != .system {
-            let stop = action("使用系统定格画面", #selector(disableImage))
+            let stop = action(L("menu.useStill"), #selector(disableImage))
             stop.isEnabled = !model.busy
             menu.addItem(stop)
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 Drift", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: L("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem?.menu = menu
     }
 
@@ -160,24 +169,34 @@ final class AerialApplication: NSObject, NSApplicationDelegate, NSWindowDelegate
             return list
         }
         let app = append("Drift")
-        app.addItem(withTitle: "关于 Drift", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: L("menu.about"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
-        app.addItem(action("轮换设置…", #selector(options), ","))
-        app.addItem(action("系统墙纸设置…", #selector(openSettings)))
+        app.addItem(action(L("menu.options"), #selector(options), ","))
+        let language = NSMenuItem(title: L("language.title"), action: nil, keyEquivalent: "")
+        let choices = NSMenu(title: language.title)
+        for option in AppLanguage.allCases {
+            let item = action(option.title, #selector(setLanguage(_:)))
+            item.representedObject = option
+            item.state = model.language == option ? .on : .off
+            choices.addItem(item)
+        }
+        language.submenu = choices
+        app.addItem(language)
+        app.addItem(action(L("menu.wallpaper"), #selector(openSettings)))
         app.addItem(.separator())
-        app.addItem(withTitle: "隐藏 Drift", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: "退出 Drift", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let file = append("文件")
-        file.addItem(action("导入视频…", #selector(browse), "o"))
-        file.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        let edit = append("编辑")
-        for (title, selector, key) in [("撤销", "undo:", "z"), ("剪切", "cut:", "x"), ("拷贝", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
+        app.addItem(withTitle: L("menu.hide"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: L("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let file = append(L("menu.file"))
+        file.addItem(action(L("menu.import"), #selector(browse), "o"))
+        file.addItem(withTitle: L("menu.close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let edit = append(L("menu.edit"))
+        for (title, selector, key) in [(L("menu.undo"), "undo:", "z"), (L("menu.cut"), "cut:", "x"), (L("menu.copy"), "copy:", "c"), (L("menu.paste"), "paste:", "v"), (L("menu.selectAll"), "selectAll:", "a")] {
             edit.addItem(withTitle: title, action: NSSelectorFromString(selector), keyEquivalent: key)
         }
-        let win = append("窗口")
-        win.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        win.addItem(withTitle: "缩放", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        win.addItem(action("显示 Drift", #selector(show)))
+        let win = append(L("menu.window"))
+        win.addItem(withTitle: L("menu.minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: L("menu.zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        win.addItem(action(L("menu.show"), #selector(show)))
         NSApp.windowsMenu = win
         NSApp.mainMenu = menu
     }

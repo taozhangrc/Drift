@@ -17,11 +17,11 @@ enum VideoImport {
         let fs = FileManager.default
         guard source.isFileURL, movie.isFileURL, thumbnail.isFileURL,
               (try source.resourceValues(forKeys: [.isRegularFileKey])).isRegularFile == true else {
-            throw ImportError("请选择本地视频文件。")
+            throw ImportError(L("video.local"))
         }
         guard movie.standardizedFileURL != thumbnail.standardizedFileURL,
               !fs.fileExists(atPath: movie.path), !fs.fileExists(atPath: thumbnail.path) else {
-            throw ImportError("目标文件已经存在，未覆盖原文件。")
+            throw ImportError(L("video.exists"))
         }
         let staging = movie.deletingLastPathComponent().appendingPathComponent(".encode-\(UUID().uuidString)")
         try fs.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -35,13 +35,13 @@ enum VideoImport {
         progress(0)
         guard let track = try await asset.loadTracks(withMediaType: .video).first,
               try await track.load(.isDecodable) else {
-            throw ImportError("没有可解码的视频轨道。请使用可在 QuickTime 中播放的本地视频。")
+            throw ImportError(L("video.unsupported"))
         }
         let (range, size, orientation) = try await track.load(.timeRange, .naturalSize, .preferredTransform)
         let bounds = CGRect(origin: .zero, size: size).applying(orientation)
         guard bounds.width.isFinite, bounds.height.isFinite, bounds.width > 0, bounds.height > 0,
               range.start.seconds.isFinite, range.duration.seconds.isFinite, range.duration.seconds > 0 else {
-            throw ImportError("无法读取有效画面或视频时长。")
+            throw ImportError(L("video.invalid"))
         }
         // Scale the upright frame uniformly, then crop around its center.
         let hd = bounds.width < 2560 || bounds.height < 1440
@@ -54,7 +54,7 @@ enum VideoImport {
         let bitRate = sourceRate.isFinite ? Int(min(Float(ceiling), max(Float(floorRate), sourceRate))) : floorRate
         if let available = try? staging.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
            range.duration.seconds * Double(bitRate) / 8 + 150_000_000 > Double(available) {
-            throw ImportError("可用空间不足以导入完整视频。请释放空间或先截取较短片段。")
+            throw ImportError(L("video.space"))
         }
         let scale = max(target.width / bounds.width, target.height / bounds.height)
         let fit = CGAffineTransform(a: scale, b: 0, c: 0, d: scale,
@@ -76,7 +76,7 @@ enum VideoImport {
                             bitRate: bitRate, to: video, progress: progress)
         try Task.checkCancellation()
         guard try hasTemporalGroups(video) else {
-            throw ImportError("视频缺少锁屏渐停所需的 HEVC 时间分层，已取消导入。")
+            throw ImportError(L("video.layers"))
         }
         progress(0.97)
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video))
@@ -84,10 +84,10 @@ enum VideoImport {
         let image = try await generator.image(at: CMTime(seconds: min(1, range.duration.seconds / 4),
                                                           preferredTimescale: 600)).image
         guard let png = CGImageDestinationCreateWithURL(cover as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-            throw ImportError("无法创建墙纸缩略图。")
+            throw ImportError(L("video.createPreview"))
         }
         CGImageDestinationAddImage(png, image, nil)
-        guard CGImageDestinationFinalize(png) else { throw ImportError("写入墙纸缩略图失败。") }
+        guard CGImageDestinationFinalize(png) else { throw ImportError(L("video.savePreview")) }
         try Task.checkCancellation()
         try fs.moveItem(at: video, to: movie)
         do { try fs.moveItem(at: cover, to: thumbnail) } catch {
@@ -129,7 +129,7 @@ enum VideoImport {
             ]
         ]
         guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
-            throw ImportError("这台 Mac 无法使用 HEVC Main 10 编码器。")
+            throw ImportError(L("video.encoder"))
         }
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         let receiver = writer.inputPixelBufferReceiver(for: input, pixelBufferAttributes: nil)
@@ -168,13 +168,13 @@ enum VideoImport {
             if case let .pixelBuffer(buffer) = frame.content { current = buffer }
         }
         guard reader.status == .completed, last >= 0 else {
-            throw reader.error ?? ImportError("无法完整读取视频。")
+            throw reader.error ?? ImportError(L("video.read"))
         }
         writer.endSession(atSourceTime: range.end)
         receiver.finish()
         await writer.finishWriting()
         guard writer.status == .completed else {
-            throw writer.error ?? ImportError("无法完成 HEVC 视频编码。")
+            throw writer.error ?? ImportError(L("video.encode"))
         }
     }
 

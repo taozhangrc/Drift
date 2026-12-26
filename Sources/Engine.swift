@@ -41,7 +41,7 @@ struct Engine {
         let current = try wallpaper.currentAssetID()
         if !explicit {
             guard file.rotation.enabled, wallpaper.hasBackup, let last = file.rotation.last,
-                  current == last else { throw MixError("检测到系统墙纸已变化，Drift 已暂停轮换。") }
+                  current == last else { throw MixError(L("engine.rotationPaused")) }
         }
         var next = file
         let personal = file.items.contains { $0.id == id }
@@ -63,10 +63,10 @@ struct Engine {
 
     func remove(_ old: CollectionFile, id: String) throws -> CollectionFile {
         guard let item = old.items.first(where: { $0.id == id }), UUID(uuidString: id)?.uuidString == id else {
-            throw MixError("只能移除 Drift 导入的副本。")
+            throw MixError(L("engine.onlyImported"))
         }
         guard try !wallpaper.referencedAssetIDs(includingOriginal: true).contains(id) else {
-            throw MixError("当前墙纸或原配置正在使用这段视频。请先恢复原墙纸，再切换到其他航拍。")
+            throw MixError(L("engine.videoInUse"))
         }
         var next = old
         next.items.removeAll { $0.id == item.id }
@@ -104,7 +104,7 @@ struct Engine {
         if next.published {
             do {
                 if try !wallpaper.referencedAssetIDs().isDisjoint(with: next.items.map(\.id)) {
-                    throw MixError("请先在系统设置中改用 Apple 航拍，再撤下 Drift 分类。")
+                    throw MixError(L("engine.switchFirst"))
                 }
                 try catalog.sync([])
                 next.published = false

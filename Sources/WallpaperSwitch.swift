@@ -9,13 +9,13 @@ struct WallpaperSwitch {
 
         var errorDescription: String? {
             switch self {
-            case .invalidAsset: return "找不到可用的本地航拍视频。请刷新片库后重试。"
-            case .unsupported: return "请先在系统设置中选择一款航拍墙纸，应用至所有空间和显示器，并将它用于屏幕保护程序。"
-            case .externalChange: return "系统墙纸已由其他操作更改。为保留新选择，已停止切换。"
-            case .noBackup: return "尚未保存原始墙纸设置。"
-            case .damagedBackup: return "原始墙纸备份无法读取，未覆盖现有设置。"
-            case .reloadFailed: return "墙纸服务未能刷新。请离开系统设置的墙纸页面，稍后重试。"
-            case .concurrentChange: return "系统正在更新墙纸设置，已停止操作。请稍后重试。"
+            case .invalidAsset: return L("wallpaper.invalidAsset")
+            case .unsupported: return L("wallpaper.unsupported")
+            case .externalChange: return L("wallpaper.externalChange")
+            case .noBackup: return L("wallpaper.noBackup")
+            case .damagedBackup: return L("wallpaper.damagedBackup")
+            case .reloadFailed: return L("wallpaper.reloadFailed")
+            case .concurrentChange: return L("wallpaper.concurrentChange")
             }
         }
     }

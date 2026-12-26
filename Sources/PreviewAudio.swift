@@ -11,7 +11,7 @@ enum PreviewAudio {
 
     private static func local(_ url: URL) throws -> AVURLAsset {
         guard url.isFileURL, try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-            throw AudioError("无法读取本地媒体文件。")
+            throw AudioError(L("audio.read"))
         }
         return AVURLAsset(url: url, options: [
             AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue,
@@ -30,13 +30,13 @@ enum PreviewAudio {
                 if fallback == nil { fallback = track }
             }
         }
-        guard let fallback else { throw AudioError("此视频的音轨无法在这台 Mac 上解码。") }
+        guard let fallback else { throw AudioError(L("audio.decode")) }
         return fallback
     }
 
     private static func newTrack(_ type: AVMediaType, in composition: AVMutableComposition) throws -> AVMutableCompositionTrack {
         guard let track = composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)
-        else { throw AudioError("无法为预览创建媒体轨道。") }
+        else { throw AudioError(L("audio.track")) }
         return track
     }
 
@@ -44,11 +44,11 @@ enum PreviewAudio {
         try Task.checkCancellation()
         let fs = FileManager.default
         guard destination.isFileURL, destination.standardizedFileURL != source.standardizedFileURL,
-              !fs.fileExists(atPath: destination.path) else { throw AudioError("目标音轨已存在，未覆盖原文件。") }
+              !fs.fileExists(atPath: destination.path) else { throw AudioError(L("audio.exists")) }
         let asset = try local(source)
         guard let audio = try await audioTrack(in: asset) else { return false }
         guard let video = try await asset.loadTracks(withMediaType: .video).first else {
-            throw AudioError("请选择包含视频的原文件。")
+            throw AudioError(L("audio.original"))
         }
         let picture = try await video.load(.timeRange)
         let range = try await audio.load(.timeRange).intersection(picture)
@@ -60,7 +60,7 @@ enum PreviewAudio {
         let sound = try newTrack(.audio, in: timeline)
         try sound.insertTimeRange(range, of: audio, at: range.start - picture.start)
         guard let session = AVAssetExportSession(asset: timeline, presetName: AVAssetExportPresetAppleM4A) else {
-            throw AudioError("无法准备预览音轨。")
+            throw AudioError(L("audio.prepare"))
         }
         let folder = destination.deletingLastPathComponent().appendingPathComponent(".sound-" + UUID().uuidString)
         try fs.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -70,7 +70,7 @@ enum PreviewAudio {
         try await session.export(to: temporary, as: .m4a)
         try Task.checkCancellation()
         guard let result = try await audioTrack(in: local(temporary)),
-              try await result.load(.timeRange).duration > .zero else { throw AudioError("未能保存预览音轨。") }
+              try await result.load(.timeRange).duration > .zero else { throw AudioError(L("audio.save")) }
         try Task.checkCancellation()
         try fs.moveItem(at: temporary, to: destination)
         return true
@@ -83,12 +83,12 @@ enum PreviewAudio {
         let soundtrack = try local(sound)
         guard let video = try await film.loadTracks(withMediaType: .video).first,
               let audio = try await audioTrack(in: soundtrack) else {
-            throw AudioError("预览文件不完整，请重新关联原视频。")
+            throw AudioError(L("audio.incomplete"))
         }
         let (picture, transform) = try await video.load(.timeRange, .preferredTransform)
         let window = CMTimeRange(start: .zero, duration: picture.duration)
         let range = try await audio.load(.timeRange).intersection(window)
-        guard range.isValid, range.duration > .zero else { throw AudioError("原声与视频的时间范围不匹配。") }
+        guard range.isValid, range.duration > .zero else { throw AudioError(L("audio.timing")) }
         try Task.checkCancellation()
         // One player and one timeline keep pause, seek, and replay synchronized.
         let timeline = AVMutableComposition()

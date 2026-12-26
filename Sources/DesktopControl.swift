@@ -10,10 +10,11 @@ struct DesktopControl: View {
     @State private var open = false
 
     var body: some View {
-        ToolbarAction("解锁图片", "photo.on.rectangle", size: 14, text: true) {
+        ToolbarAction(L("desktop.title"), "photo.on.rectangle", size: 14, text: true) {
             player?.pause()
             open = true
         }
+        .fixedSize(horizontal: true, vertical: false)
         .disabled(model.busy || model.readOnly)
         .popover(isPresented: $open, arrowEdge: .bottom) {
             DesktopOptions(model: model, clip: clip, player: player, open: $open,
@@ -37,16 +38,23 @@ private struct DesktopOptions: View {
     private var active: Bool { mode == model.desktop.mode }
     private var imageURL: URL? { name.flatMap { model.imageStore.url($0) } }
 
+    private var imageStatus: String {
+        guard name != nil else { return L("desktop.defaultFrame") }
+        guard imageURL != nil else { return L("desktop.missing") }
+        guard active else { return L("desktop.inactive") }
+        return fixed || model.currentID == clip.id ? L("desktop.inUse") : L("desktop.whenActive")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("解锁后的桌面").font(.title3.bold())
+                Text(L("desktop.afterUnlock")).font(.title3.bold())
                 Spacer()
-                ToolbarAction("关闭图片设置", "xmark", size: 12) { open = false }
+                ToolbarAction(L("desktop.close"), "xmark", size: 12) { open = false }
             }
-            Picker("解锁图片范围", selection: $fixed) {
-                Text("按视频").tag(false)
-                Text("固定一张").tag(true)
+            Picker(L("desktop.scope"), selection: $fixed) {
+                Text(L("desktop.perVideo")).tag(false)
+                Text(L("desktop.fixed")).tag(true)
             }.labelsHidden().pickerStyle(.segmented)
             HStack(spacing: 12) {
                 Group {
@@ -57,27 +65,25 @@ private struct DesktopOptions: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(.primary.opacity(0.09)))
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(fixed ? "所有航拍视频" : clip.title)
+                    Text(fixed ? L("desktop.allVideos") : clip.title)
                         .lineLimit(1).truncationMode(.middle).font(.headline)
-                    Text(name == nil ? "原生定格画面" :
-                        (imageURL == nil ? "找不到图片" :
-                            (active ? (fixed || model.currentID == clip.id ? "正在使用" : "切换到此视频时显示") : "已保存，未启用")))
-                        .font(.callout).foregroundStyle(.secondary)
+                    Text(imageStatus).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             HStack(spacing: 0) {
-                ToolbarAction("选取图片…", "photo.badge.plus", size: 14, text: true) {
+                ToolbarAction(L("desktop.chooseImage"), "photo.badge.plus", size: 14, text: true) {
                     let id = target
                     open = false
                     Task { @MainActor in model.chooseImage(for: id) }
                 }
                 if player != nil {
-                    ToolbarAction("截取当前帧", "viewfinder", size: 15, text: true) {
+                    ToolbarAction(L("desktop.capture"), "viewfinder", size: 15, text: true) {
                         open = false
                         model.capture(clip, at: position, for: target)
                     }.disabled(!position.isFinite)
                 } else {
-                    ToolbarAction("预览选帧", "play.fill", size: 12, text: true) {
+                    ToolbarAction(L("desktop.pickFrame"), "play.fill", size: 12, text: true) {
                         model.frameTargetFixed = fixed
                         open = false
                         Task { @MainActor in model.preview = clip }
@@ -85,26 +91,26 @@ private struct DesktopOptions: View {
                 }
             }.padding(.horizontal, -10)
             if !active && (imageURL != nil || (!fixed && !model.desktop.images.isEmpty)) {
-                ToolbarAction(fixed ? "启用固定图片" : "启用按视频显示", "checkmark.circle", size: 14, text: true) {
+                ToolbarAction(fixed ? L("desktop.useFixed") : L("desktop.usePerVideo"), "checkmark.circle", size: 14, text: true) {
                     open = false
                     model.useDesktopMode(mode)
                 }.padding(.leading, -10)
             }
             Divider()
             HStack(spacing: 4) {
-                ToolbarAction("重置为原生", "arrow.counterclockwise", size: 13, text: true) {
+                ToolbarAction(L("desktop.reset"), "arrow.counterclockwise", size: 13, text: true) {
                     open = false
                     model.clearImage(for: target)
                 }.disabled(name == nil)
                 if model.desktop.mode != .system {
                     Spacer(minLength: 0)
-                    ToolbarAction("停用解锁图", "eye.slash", size: 13, text: true) {
+                    ToolbarAction(L("desktop.disable"), "eye.slash", size: 13, text: true) {
                         open = false
                         model.useDesktopMode(.system)
                     }
                 }
             }.padding(.horizontal, -10)
-            Text((fixed ? "重置只移除通用图。" : "重置只移除此视频的解锁图。") + "停用会保留图片。Drift 需在菜单栏运行，退出后显示原生墙纸。")
+            Text(fixed ? L("desktop.helpFixed") : L("desktop.helpPerVideo"))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.primary)

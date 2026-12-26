@@ -119,13 +119,14 @@ enum Integration {
         print("PASS · per-video, fixed, mode switching, native reset and manual change")
         let recording = try await library.prepare(input, existing: [], progress: { _ in })
         let clip = library.video(recording)
+        try check(clip.title == input.deletingPathExtension().lastPathComponent, "Custom title changed during import")
         try await checkPrepared(clip)
         var file = CollectionFile()
         file.items = [recording]
         try library.save(file)
         var duplicateRejected = false
         do { _ = try await library.prepare(input, existing: [recording], progress: { _ in }) }
-        catch let error as MixError { duplicateRejected = error.message.contains("已在资料库") }
+        catch let error as MixError { duplicateRejected = error.message == L("library.duplicate") }
         try check(duplicateRejected, "Duplicate imported")
         try check(try fm.contentsOfDirectory(atPath: library.videos.path).count == 1, "Duplicate files written")
         print("PASS · synthetic H.264 import, HEVC temporal groups, preview, duplicate protection")

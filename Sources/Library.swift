@@ -37,7 +37,7 @@ struct Rotation: Codable, Equatable, Sendable {
         let a = apple.filter { !excluded.contains($0) }
         let p = personal.filter { !excluded.contains($0) }
         let all = a + p
-        guard all.count > 1 else { throw MixError("请至少勾选两段视频，再开始轮换。") }
+        guard all.count > 1 else { throw MixError(L("library.minimumSelection")) }
         pending.removeAll { !all.contains($0) }
         let choices: [String]
         if alternate && !a.isEmpty && !p.isEmpty {
@@ -50,7 +50,7 @@ struct Rotation: Codable, Equatable, Sendable {
             pending += choices.shuffled()
         }
         guard let index = pending.firstIndex(where: { choices.contains($0) && $0 != current }) else {
-            throw MixError("没有可用的下一段视频。")
+            throw MixError(L("library.noNextVideo"))
         }
         return pending.remove(at: index)
     }
@@ -119,7 +119,7 @@ struct Library: Sendable {
         guard data.items.allSatisfy({ UUID(uuidString: $0.id)?.uuidString == $0.id }),
               Set(data.items.map(\.id)).count == data.items.count,
               Rotation.intervals.contains(data.rotation.minutes) else {
-            throw MixError("Drift 资料库格式异常，已停止写入。原有视频仍保存在本机。")
+            throw MixError(L("library.invalidFormat"))
         }
         return data
     }
@@ -142,7 +142,7 @@ struct Library: Sendable {
     private func fingerprint(_ url: URL) throws -> String {
         guard url.isFileURL, ["mov", "mp4", "m4v"].contains(url.pathExtension.lowercased()),
               (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
-            throw MixError("请选择本地 MOV、MP4 或 M4V 视频文件。")
+            throw MixError(L("library.unsupportedFile"))
         }
         let reader = try FileHandle(forReadingFrom: url)
         defer { try? reader.close() }
@@ -158,7 +158,7 @@ struct Library: Sendable {
     /// supply a missing soundtrack. Never replace existing audio or a movie.
     func recoverAudio(_ url: URL, for item: Recording) async throws {
         guard try fingerprint(url) == item.fingerprint else {
-            throw MixError("所选文件与当初导入的原视频不一致。请重新选择原文件，或直接导入另一个版本。")
+            throw MixError(L("library.originalMismatch"))
         }
         try await installAudio(url, for: item)
     }
@@ -168,11 +168,11 @@ struct Library: Sendable {
         guard UUID(uuidString: item.id)?.uuidString == item.id,
               dir.standardizedFileURL.path == dir.resolvingSymlinksInPath().path,
               FileManager.default.isReadableFile(atPath: video(item).movie.path) else {
-            throw MixError("找不到对应的 Drift 视频副本。")
+            throw MixError(L("library.missingCopy"))
         }
-        guard availableAudio(item) == nil else { throw MixError("这段视频已保存原声。") }
+        guard availableAudio(item) == nil else { throw MixError(L("library.audioExists")) }
         guard try await PreviewAudio.extract(from: url, to: audio(item)) else {
-            throw MixError("原视频没有音轨。已有视频和轮换设置均未更改。")
+            throw MixError(L("library.noAudio"))
         }
     }
 
@@ -185,11 +185,11 @@ struct Library: Sendable {
                 progress(1)
                 return previous
             }
-            throw MixError("这段视频已在资料库中。")
+            throw MixError(L("library.duplicate"))
         }
         let raw = url.deletingPathExtension().lastPathComponent.components(separatedBy: .controlCharacters)
             .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-        var item = Recording(id: UUID().uuidString, title: raw.isEmpty ? "未命名视频" : String(raw.prefix(80)),
+        var item = Recording(id: UUID().uuidString, title: raw.isEmpty ? L("library.untitled") : String(raw.prefix(80)),
                              fingerprint: key, added: Date())
         let fm = FileManager.default
         let dir = folder(item.id)

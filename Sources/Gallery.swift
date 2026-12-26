@@ -64,7 +64,7 @@ struct AppFeedback: ViewModifier {
             get: { active && model.problem != nil },
             set: { if !$0 && active { model.problem = nil } }
         )) {
-            Button("知道了") { model.problem = nil }
+            Button(L("gallery.ok")) { model.problem = nil }
         } message: { Text(model.problem ?? "") }
         .overlay(alignment: .bottom) {
             if active, let message = model.notice {
@@ -107,8 +107,8 @@ struct Gallery: View {
                     RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.85), style: StrokeStyle(lineWidth: 2, dash: [9, 7])).padding(12)
                     VStack(spacing: 14) {
                         Image(systemName: "square.and.arrow.down").font(.system(size: 45))
-                        Text("松开以导入视频").font(.title2.weight(.semibold))
-                        Text("支持 MOV、MP4 和 M4V").foregroundStyle(.white.opacity(0.8))
+                        Text(L("gallery.drop")).font(.title2.weight(.semibold))
+                        Text(L("gallery.types")).foregroundStyle(.white.opacity(0.8))
                     }.foregroundStyle(.white)
                 }.allowsHitTesting(false)
             }
@@ -118,6 +118,7 @@ struct Gallery: View {
             Task { @MainActor in model.startImport(urls) }
             return true
         } isTargeted: { targeted = $0 }
+        .environment(\.locale, L10n.locale)
     }
 }
 
@@ -137,12 +138,12 @@ private struct Hero: View {
                 HStack(spacing: 10) {
                     Spacer()
                     GlassGroup {
-                        ToolbarAction("重新读取资料库", "arrow.clockwise", size: 14) {
+                        ToolbarAction(L("gallery.refresh"), "arrow.clockwise", size: 14) {
                             model.reload()
-                            model.say("已刷新资料库")
+                            model.say(L("gallery.refreshed"))
                         }.disabled(model.busy)
                         Divider().frame(height: 15)
-                        ToolbarAction("导入视频", "plus", size: 13, text: true) { model.browse() }
+                        ToolbarAction(L("gallery.import"), "plus", size: 13, text: true) { model.browse() }
                             .disabled(model.busy || model.readOnly)
                     }
                 }.padding(.top, 14)
@@ -150,23 +151,23 @@ private struct Hero: View {
                 if let clip = model.selected {
                     HStack(spacing: 8) {
                         Image(systemName: model.isMine(clip) ? "film" : "apple.logo")
-                        Text(model.isMine(clip) ? "我的视频" : "Apple 航拍")
+                        Text(model.isMine(clip) ? L("tab.personal") : L("tab.apple"))
                         if !details.isEmpty { Text("·"); Text(details).monospacedDigit() }
                         if model.currentID == clip.id {
                             Text("·")
-                            Label("使用中", systemImage: "checkmark.circle")
+                            Label(L("gallery.current"), systemImage: "checkmark.circle")
                         }
                     }.font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                     Text(clip.title).font(.system(size: 38, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.vertical, 9)
                     HStack(spacing: 10) {
                         GlassGroup {
-                            ToolbarAction("预览", "play.fill", size: 12, text: true) { model.preview = clip }
+                            ToolbarAction(L("gallery.preview"), "play.fill", size: 12, text: true) { model.preview = clip }
                             Divider().frame(height: 15)
-                            ToolbarAction("设为墙纸", "display", size: 14, text: true) { model.apply(clip) }
+                            ToolbarAction(L("gallery.apply"), "display", size: 14, text: true) { model.apply(clip) }
                                 .disabled(model.busy || model.readOnly)
                             if model.isMine(clip) {
                                 Divider().frame(height: 15)
-                                ToolbarAction("移除 Drift 中的副本", "trash", size: 14) { model.remove(clip) }
+                                ToolbarAction(L("gallery.trash"), "trash", size: 14) { model.remove(clip) }
                                     .disabled(model.busy || model.readOnly)
                             }
                         }
@@ -174,17 +175,17 @@ private struct Hero: View {
                         Spacer()
                         if let i = model.visible.firstIndex(where: { $0.id == clip.id }), model.visible.count > 1 {
                             GlassGroup {
-                                ToolbarAction("上一段", "chevron.left", size: 13) { model.move(-1) }
+                                ToolbarAction(L("gallery.previous"), "chevron.left", size: 13) { model.move(-1) }
                                 Text(String(format: "%02d  /  %02d", i+1, model.visible.count))
                                     .font(.system(size: 12, weight: .medium, design: .rounded)).monospacedDigit()
                                     .padding(.horizontal, 3)
-                                ToolbarAction("下一段", "chevron.right", size: 13) { model.move(1) }
+                                ToolbarAction(L("gallery.next"), "chevron.right", size: 13) { model.move(1) }
                             }
                         }
                     }
                 } else {
-                    Text("把喜欢的风景留在桌面").font(.title.weight(.bold))
-                    Text("拖入本地视频，或在系统设置中下载一段航拍。").padding(.top, 10)
+                    Text(L("gallery.empty")).font(.title.weight(.bold))
+                    Text(L("gallery.emptyHint")).padding(.top, 10)
                 }
             }.padding(.horizontal, 28).padding(.bottom, 26).foregroundStyle(.white).environment(\.colorScheme, .dark)
         }
@@ -212,7 +213,7 @@ private struct Shelf: View {
                         if let first = model.visible.first, !model.visible.contains(where: { $0.id == model.selectedID }) { model.select(first) }
                     } label: {
                         HStack(spacing: 5) {
-                            Text(group.rawValue).font(.system(size: 13, weight: model.filter == group ? .semibold : .medium))
+                            Text(group.title).font(.system(size: 13, weight: model.filter == group ? .semibold : .medium))
                             Text(String(model.list(group).count)).font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }.padding(.horizontal, 13).frame(height: 31).contentShape(Capsule())
@@ -223,10 +224,10 @@ private struct Shelf: View {
                 Spacer(minLength: 0)
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("搜索视频", text: $model.search).textFieldStyle(.plain).frame(width: 110)
+                    TextField(L("gallery.search"), text: $model.search).textFieldStyle(.plain).frame(width: 110)
                     if !model.search.isEmpty {
                         Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                            .buttonStyle(.plain).help("清除搜索")
+                            .buttonStyle(.plain).help(L("gallery.clear"))
                     }
                 }.padding(.horizontal,11).frame(height: 28).background(.secondary.opacity(0.09),in: Capsule())
             }.padding(.horizontal, 26).padding(.top, 16).padding(.bottom, 6)
@@ -234,18 +235,18 @@ private struct Shelf: View {
                 VStack(spacing: 10) {
                     Image(systemName: model.search.isEmpty ? "film.stack" : "magnifyingglass").font(.system(size: 30)).foregroundStyle(.secondary)
                     if !model.search.isEmpty {
-                        Text("没有找到匹配的视频").font(.headline)
-                        Button("清除搜索") { model.search = "" }
+                        Text(L("gallery.noResults")).font(.headline)
+                        Button(L("gallery.clear")) { model.search = "" }
                     } else if model.filter == .selected {
-                        Text("勾选视频右上角，将它加入轮换").font(.headline)
-                        Button("浏览全部视频") { model.filter = .all }
+                        Text(L("gallery.noneSelected")).font(.headline)
+                        Button(L("gallery.browseAll")) { model.filter = .all }
                     } else if model.filter == .apple {
-                        Text("暂无已下载的 Apple 航拍").font(.headline)
-                        Button("打开系统墙纸设置") { openWallpapers() }
+                        Text(L("gallery.noAerials")).font(.headline)
+                        Button(L("gallery.wallpaperSettings")) { openWallpapers() }
                     } else {
-                        Text("拖入 MOV、MP4 或 M4V 视频").font(.headline)
-                        Text("Drift 会生成适配锁屏的副本，保留原始文件。").foregroundStyle(.secondary)
-                        Button("选择视频…") { model.browse() }.disabled(model.busy || model.readOnly)
+                        Text(L("gallery.dropTypes")).font(.headline)
+                        Text(L("gallery.copyHint")).foregroundStyle(.secondary)
+                        Button(L("gallery.choose")) { model.browse() }.disabled(model.busy || model.readOnly)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -281,11 +282,11 @@ private struct Tile: View {
                     }.buttonStyle(.plain).disabled(model.busy || model.readOnly)
                         .opacity(showsToggle ? 1 : 0)
                         .allowsHitTesting(showsToggle)
-                        .help(inMix ? "从轮换中排除" : "加入轮换").accessibilityLabel(inMix ? "从轮换中排除" : "加入轮换")
+                        .help(inMix ? L("gallery.exclude") : L("gallery.include")).accessibilityLabel(inMix ? L("gallery.exclude") : L("gallery.include"))
                 }
                 .overlay {
                     if hovered {
-                        ToolbarAction("预览视频", "play.fill", size: 14) { model.preview = clip }
+                        ToolbarAction(L("gallery.previewVideo"), "play.fill", size: 14) { model.preview = clip }
                             .glassEffect(.regular.interactive(), in: Circle())
                             .environment(\.colorScheme, .dark)
                     }
@@ -302,21 +303,21 @@ private struct Tile: View {
             }.padding(.horizontal, 2)
         }.contentShape(Rectangle()).onTapGesture { model.select(clip) }.onHover { hovered = $0 }.animation(.easeOut(duration: 0.14), value: hovered)
         .contextMenu {
-            Button("预览") { model.preview = clip }
-            Button("设为墙纸") { model.apply(clip) }.disabled(model.busy || model.readOnly)
-            Button(inMix ? "从轮换中排除" : "加入轮换") { model.toggle(clip) }.disabled(model.busy || model.readOnly)
+            Button(L("gallery.preview")) { model.preview = clip }
+            Button(L("gallery.apply")) { model.apply(clip) }.disabled(model.busy || model.readOnly)
+            Button(inMix ? L("gallery.exclude") : L("gallery.include")) { model.toggle(clip) }.disabled(model.busy || model.readOnly)
             if model.desktop.images[clip.id] != nil {
-                Button("将此视频的解锁图重置为原生") { model.clearImage(for: clip.id) }
+                Button(L("gallery.resetFrame")) { model.clearImage(for: clip.id) }
                     .disabled(model.busy || model.readOnly)
             }
             if model.isMine(clip) {
                 Divider()
                 if model.canRestoreSound(clip) {
-                    Button("从原视频补回原声…") { model.restoreSound(clip) }
+                    Button(L("gallery.restoreAudio")) { model.restoreSound(clip) }
                         .disabled(model.busy || model.readOnly)
                 }
-                Button("在访达中显示副本") { NSWorkspace.shared.activateFileViewerSelecting([clip.movie]) }
-                Button("移除副本…", role: .destructive) { model.remove(clip) }.disabled(model.busy || model.readOnly)
+                Button(L("gallery.reveal")) { NSWorkspace.shared.activateFileViewerSelecting([clip.movie]) }
+                Button(L("gallery.remove"), role: .destructive) { model.remove(clip) }.disabled(model.busy || model.readOnly)
             }
         }
     }
@@ -361,10 +362,10 @@ private struct Controls: View {
                         }
                         ProgressView(value: value).progressViewStyle(.linear)
                     }
-                    ToolbarAction("取消导入", "xmark", size: 14) { model.cancel() }
+                    ToolbarAction(L("rotation.cancelImport"), "xmark", size: 14) { model.cancel() }
                 } else {
                     ProgressView().controlSize(.small)
-                    Text(model.importLabel.isEmpty ? "正在更新墙纸…" : model.importLabel)
+                    Text(model.importLabel.isEmpty ? L("rotation.updating") : model.importLabel)
                     Spacer()
                 }
             } else {
@@ -376,16 +377,16 @@ private struct Controls: View {
                         CoverStack(clips: Array(model.chosen.prefix(3)))
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
-                                Text(model.mineCount > 0 && model.appleCount > 0 ? "混合轮换" : "视频轮换").font(.system(size: 14, weight: .semibold))
+                                Text(model.mineCount > 0 && model.appleCount > 0 ? L("rotation.mixed") : L("rotation.videos")).font(.system(size: 14, weight: .semibold))
                                 if model.rotation.enabled {
                                     Image(systemName: "waveform").symbolEffect(.variableColor.iterative).foregroundStyle(.secondary)
                                 }
                             }
-                            Text(model.rotation.enabled ? model.status : "已选 \(model.chosen.count) 段  ·  " + model.status)
+                            Text(model.rotation.enabled ? model.status : L("rotation.summary", model.chosen.count, model.status))
                                 .lineLimit(1).font(.system(size: 11.5)).foregroundStyle(.primary.opacity(0.76))
                         }
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).help("查看轮换列表").accessibilityLabel("查看已选轮换视频")
+                }.buttonStyle(.plain).help(L("rotation.view")).accessibilityLabel(L("rotation.selection"))
                 Spacer(minLength: 0)
                 Menu {
                     ForEach(Rotation.intervals, id: \.self) { interval in
@@ -398,24 +399,24 @@ private struct Controls: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "clock")
-                        Text("每 " + AppModel.duration(model.rotation.minutes))
+                        Text(L("rotation.every", AppModel.duration(model.rotation.minutes)))
                     }.font(.system(size: 13, weight: .medium)).fixedSize().frame(height: 32).contentShape(Rectangle())
                 }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(.primary).disabled(model.readOnly)
                 Divider().frame(height: 20)
                 HStack(spacing: 6) {
-                    ToolbarAction(model.rotation.enabled ? "暂停轮换" : "开启轮换",
+                    ToolbarAction(model.rotation.enabled ? L("rotation.pause") : L("rotation.start"),
                                   model.rotation.enabled ? "pause.fill" : "play.fill", size: 18) {
                         if model.rotation.enabled { model.pause() } else { model.advance() }
                     }.disabled(model.readOnly)
                     if model.rotation.enabled {
-                        ToolbarAction("立即切换到下一段", "forward.end.fill", size: 15) { model.advance() }
+                        ToolbarAction(L("rotation.advance"), "forward.end.fill", size: 15) { model.advance() }
                             .disabled(model.readOnly)
                     }
-                    ToolbarAction("轮换设置和恢复", "slider.horizontal.3", size: 16) { model.showOptions.toggle() }
+                    ToolbarAction(L("rotation.settings"), "slider.horizontal.3", size: 16) { model.showOptions.toggle() }
                         .popover(isPresented: $model.showOptions, arrowEdge: .top) { Options(model: model) }
                 }
             }
-        }.padding(.leading, 18).padding(.trailing, 14).frame(maxWidth: 594, minHeight: 60, maxHeight: 60)
+        }.padding(.leading, 18).padding(.trailing, 14).frame(maxWidth: L10n.isChinese ? 594 : 650, minHeight: 60, maxHeight: 60)
             .glassEffect(.regular, in: Capsule())
             .shadow(color: .black.opacity(0.09), radius: 10, y: 4)
     }
@@ -433,57 +434,67 @@ private struct Options: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("轮换设置").font(.title3.bold())
+                Text(L("settings.title")).font(.title3.bold())
                 Spacer()
-                ToolbarAction("关闭设置", "xmark", size: 13) { model.showOptions = false }
+                ToolbarAction(L("settings.close"), "xmark", size: 13) { model.showOptions = false }
             }
             HStack {
-                Text("轮换方式")
+                Text(L("settings.mode"))
                 Spacer()
                 Menu {
-                    Picker("轮换方式", selection: Binding(get: { model.rotation.alternate }, set: { value in
+                    Picker(L("settings.mode"), selection: Binding(get: { model.rotation.alternate }, set: { value in
                         model.change { $0.alternate = value; $0.pending = [] }
                     })) {
-                        Text("两组交替").tag(true)
-                        Text("全部随机").tag(false)
+                        Text(L("settings.alternate")).tag(true)
+                        Text(L("settings.shuffle")).tag(false)
                     }.pickerStyle(.inline).labelsHidden()
                 } label: {
-                    Label(model.rotation.alternate ? "两组交替" : "全部随机",
+                    Label(model.rotation.alternate ? L("settings.alternate") : L("settings.shuffle"),
                           systemImage: model.rotation.alternate ? "arrow.left.arrow.right" : "shuffle")
                 }.menuStyle(.borderlessButton).fixedSize().tint(.primary).disabled(model.readOnly)
             }
-            Text(model.rotation.alternate ? "个人视频与 Apple 航拍交替播放。只选一组时，在组内随机切换。" : "将所有勾选的视频打乱顺序，每轮播完再重新排列。")
+            Text(model.rotation.alternate ? L("settings.alternateHint") : L("settings.shuffleHint"))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            sources("我的视频", model.personal, model.mineCount)
-            sources("Apple 航拍", model.apple, model.appleCount)
+            sources(L("tab.personal"), model.personal, model.mineCount)
+            sources(L("tab.apple"), model.apple, model.appleCount)
             Divider()
             HStack {
-                Text("登录时打开 Drift")
+                Text(L("language.title"))
                 Spacer()
-                Toggle("登录时打开 Drift", isOn: Binding(get: { model.autoLaunch }, set: { model.toggleLogin($0) }))
+                Picker(L("language.title"), selection: Binding(get: { model.language }, set: model.setLanguage)) {
+                    ForEach(AppLanguage.allCases, id: \.self) { option in
+                        Text(option.title).tag(option)
+                    }
+                }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
+                    .disabled(!model.canChangeLanguage)
+            }
+            HStack {
+                Text(L("settings.login"))
+                Spacer()
+                Toggle(L("settings.login"), isOn: Binding(get: { model.autoLaunch }, set: { model.toggleLogin($0) }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
             }
-            Text("轮换或使用解锁图片时，关窗后 Drift 会留在菜单栏。退出应用后恢复系统画面。")
+            Text(L("settings.background"))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             VStack(alignment: .leading, spacing: 2) {
-                ToolbarAction("同步到系统墙纸", "arrow.triangle.2.circlepath", size: 14, text: true) { model.sync() }
+                ToolbarAction(L("settings.sync"), "arrow.triangle.2.circlepath", size: 14, text: true) { model.sync() }
                     .disabled(model.file.items.isEmpty || model.readOnly)
-                ToolbarAction("恢复原墙纸…", "arrow.uturn.backward", size: 14, text: true) {
+                ToolbarAction(L("settings.restore"), "arrow.uturn.backward", size: 14, text: true) {
                     model.showOptions = false
                     model.restore()
                 }.disabled((!model.didBackup && !model.file.published) || model.readOnly)
-                ToolbarAction("打开系统墙纸设置", "arrow.up.forward.square", size: 14, text: true) { openWallpapers() }
+                ToolbarAction(L("gallery.wallpaperSettings"), "arrow.up.forward.square", size: 14, text: true) { openWallpapers() }
             }.padding(.leading, -10)
-        }.padding(20).frame(width: 355)
+        }.padding(20).frame(width: L10n.isChinese ? 355 : 380)
     }
     func sources(_ title: String, _ clips: [Clip], _ count: Int) -> some View {
         HStack {
             Text(title)
             Spacer()
             Text("\(count) / \(clips.count)").monospacedDigit().foregroundStyle(.secondary)
-            Button(count == clips.count && count > 0 ? "取消全选" : "全选") { model.include(clips, count < clips.count) }
-                .buttonStyle(.borderless).tint(.primary).frame(width: 62, alignment: .trailing).disabled(clips.isEmpty || model.readOnly)
+            Button(count == clips.count && count > 0 ? L("settings.deselect") : L("menu.selectAll")) { model.include(clips, count < clips.count) }
+                .buttonStyle(.borderless).tint(.primary).frame(width: L10n.isChinese ? 62 : 84, alignment: .trailing).disabled(clips.isEmpty || model.readOnly)
         }
     }
 }

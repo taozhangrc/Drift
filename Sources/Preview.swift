@@ -82,7 +82,7 @@ private struct PreviewVolume: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ToolbarAction(silent ? "打开预览声音" : "静音", silent ? "speaker.slash.fill" :
+            ToolbarAction(silent ? L("preview.unmute") : L("preview.mute"), silent ? "speaker.slash.fill" :
                           (level < 0.4 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")) {
                 if silent {
                     if level == 0 { player.volume = 0.5 }
@@ -96,7 +96,7 @@ private struct PreviewVolume: View {
                 if $0 > 0 { player.isMuted = false }
             }), in: 0...1)
                 .controlSize(.small).tint(.secondary).frame(width: 84)
-                .accessibilityLabel("预览音量")
+                .accessibilityLabel(L("preview.volume"))
         }
         // Windowed and full-screen controls share one player.
         .onReceive(player.publisher(for: \.isMuted).receive(on: RunLoop.main)) { muted = $0 }
@@ -115,7 +115,7 @@ private struct MovieTimeline: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ToolbarAction(playing ? "暂停" : "播放", playing ? "pause.fill" : "play.fill", size: 14) {
+            ToolbarAction(playing ? L("preview.pause") : L("preview.play"), playing ? "pause.fill" : "play.fill", size: 14) {
                 if playing { player.pause() }
                 else {
                     if player.currentTime().seconds >= duration - 0.01 { player.seek(to: .zero) }
@@ -131,7 +131,7 @@ private struct MovieTimeline: View {
                 scrubbing = editing
                 if editing { resume = player.rate != 0; player.pause() }
                 else if resume { player.play() }
-            }).controlSize(.small).tint(.secondary).accessibilityLabel("播放进度")
+            }).controlSize(.small).tint(.secondary).accessibilityLabel(L("preview.position"))
             Text(movieTime(duration))
         }
         .monospacedDigit().font(.callout)
@@ -207,7 +207,7 @@ private struct FullMovie: View {
             HStack(spacing: 12) {
                 MovieTimeline(player: player, duration: duration)
                 if audio { PreviewVolume(player: player) }
-                ToolbarAction("退出全屏", "arrow.down.right.and.arrow.up.left", size: 15, action: exit)
+                ToolbarAction(L("preview.exitFullScreen"), "arrow.down.right.and.arrow.up.left", size: 15, action: exit)
             }
             .padding(.horizontal, 15).padding(.vertical, 8).frame(maxWidth: 720)
             .glassEffect(.regular, in: Capsule()).padding(.bottom, 42)
@@ -224,7 +224,7 @@ struct Playback: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) var dismiss
     @State private var player: AVPlayer?
-    @State private var mediaInfo = "正在读取影片"
+    @State private var mediaInfo = L("preview.loading")
     @StateObject private var screen = MovieScreen()
     @State private var duration: Double = 0
     @State private var hasAudio = false
@@ -243,27 +243,27 @@ struct Playback: View {
                         if hasAudio {
                             PreviewVolume(player: player)
                         } else if audioFailed {
-                            Label("原声读取失败", systemImage: "speaker.badge.exclamationmark")
+                            Label(L("preview.audioUnavailable"), systemImage: "speaker.badge.exclamationmark")
                                 .foregroundStyle(.secondary).font(.callout)
                         } else if model.canRestoreSound(clip) {
-                            ToolbarAction("补回原声…", "waveform.badge.plus", text: true) {
+                            ToolbarAction(L("preview.restoreAudio"), "waveform.badge.plus", text: true) {
                                 model.pendingRecovery = clip
                                 dismiss()
                             }.disabled(model.busy || model.readOnly)
                         } else {
-                            Label("无音轨", systemImage: "speaker.slash")
+                            Label(L("preview.noAudio"), systemImage: "speaker.slash")
                                 .foregroundStyle(.secondary).font(.callout)
                         }
                     }.fixedSize()
                     Divider().frame(height: 17)
                     DesktopControl(model: model, clip: clip, player: player)
-                    ToolbarAction("全屏预览", "arrow.up.left.and.arrow.down.right", size: 14) {
+                    ToolbarAction(L("preview.fullScreen"), "arrow.up.left.and.arrow.down.right", size: 14) {
                         if !screen.present(player, duration: duration, audio: hasAudio) {
-                            model.problem = "无法进入全屏，请在当前窗口继续预览。"
+                            model.problem = L("preview.fullScreenFailed")
                         }
                     }.keyboardShortcut("f", modifiers: [.command, .control])
                 }
-                ToolbarAction("关闭预览", "xmark", size: 13) { dismiss() }
+                ToolbarAction(L("preview.close"), "xmark", size: 13) { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }.padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 12)
             Color.black.aspectRatio(16/9, contentMode: .fit).overlay {
@@ -294,11 +294,11 @@ struct Playback: View {
             }
             let duration = try await asset.load(.duration).seconds
             guard let track = try await asset.loadTracks(withMediaType: .video).first,
-                  duration.isFinite, duration > 0 else { throw MixError("无法读取视频") }
+                  duration.isFinite, duration > 0 else { throw MixError(L("preview.readFailed")) }
             let size = try await track.load(.naturalSize)
             let audible = try await !asset.loadTracks(withMediaType: .audio).isEmpty
             try Task.checkCancellation()
-            mediaInfo = "\(Int(size.width)) × \(Int(size.height))    ·    " + movieTime(duration)
+            mediaInfo = L("preview.details", Int(size.width), Int(size.height), movieTime(duration))
             self.duration = duration
             hasAudio = audible
             let av = AVPlayer(playerItem: AVPlayerItem(asset: asset))
@@ -306,6 +306,6 @@ struct Playback: View {
             player = av
             av.play()
         } catch is CancellationError { }
-        catch { mediaInfo = "无法读取视频，请检查本地文件。" }
+        catch { mediaInfo = L("preview.readFailed") }
     }
 }

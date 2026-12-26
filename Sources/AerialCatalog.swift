@@ -46,7 +46,7 @@ struct AerialCatalog: Sendable {
         guard let result = try JSONSerialization.jsonObject(with: data) as? Item,
               let assets = result["assets"] as? [Item], !assets.isEmpty,
               result["categories"] is [Item], result["version"] is Int else {
-            throw Failure("系统航拍清单格式已改变。为保护现有墙纸，已停止同步。")
+            throw Failure(L("catalog.unsupported"))
         }
         return result
     }
@@ -96,7 +96,24 @@ struct AerialCatalog: Sendable {
         let table = (try? Data(contentsOf: strings)).flatMap {
             try? PropertyListSerialization.propertyList(from: $0, format: nil) as? Item
         }
-        let names = table?["zh_CN"] as? [String: String] ?? [:]
+        // The Aerials bundle uses language codes on some macOS releases
+        // and regional codes on others. Its keys are independent of Drift's.
+        let english = ["en", "en_US", "en-US", "en_GB", "en-GB"]
+        let chinese = ["zh_CN", "zh-Hans", "zh_Hans", "zh-Hans-CN", "zh", "zh_TW", "zh_HK"]
+        let languages = L10n.isChinese ? chinese + english : english
+        let tables = languages.compactMap { table?[$0] as? Item }
+        func appleTitle(_ item: Item) -> String {
+            if let key = item["localizedNameKey"] as? String {
+                for titles in tables {
+                    guard let title = titles[key] as? String, title != key,
+                          !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                    return title
+                }
+            }
+            if let label = item["accessibilityLabel"] as? String,
+               !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return label }
+            return L("catalog.untitled")
+        }
         var seen = Set<String>()
         return (doc["assets"] as? [Item] ?? []).compactMap { item in
             guard let id = item["id"] as? String, UUID(uuidString: id) != nil,
@@ -106,9 +123,7 @@ struct AerialCatalog: Sendable {
             let movie = path(for: id, video: true)
             guard let values = try? movie.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
                   values.isRegularFile == true, (values.fileSize ?? 0) > 0 else { return nil }
-            let title = names[item["localizedNameKey"] as? String ?? ""]
-                ?? (item["accessibilityLabel"] as? String) ?? "苹果航拍"
-            return Video(id: id, title: title, movie: movie, thumbnail: path(for: id, video: false))
+            return Video(id: id, title: appleTitle(item), movie: movie, thumbnail: path(for: id, video: false))
         }
     }
 
@@ -152,7 +167,7 @@ struct AerialCatalog: Sendable {
             }
         }
         var removed = false
-        let conflict = Failure("Drift 分类与已有墙纸的标识冲突，未改动系统清单。")
+        let conflict = Failure(L("catalog.categoryConflict"))
         let categories = try (doc["categories"] as? [Item] ?? []).filter { item in
             if item["id"] as? String != Self.categoryID { return true }
             let target = path(for: Self.subgroup, video: false)
@@ -185,7 +200,7 @@ struct AerialCatalog: Sendable {
         var assets = doc["assets"] as? [Item] ?? []
         let children = categories.flatMap { $0["subcategories"] as? [Item] ?? [] }
         var ids = Set((assets + categories + children).compactMap { ($0["id"] as? String)?.uppercased() })
-        let conflict = Failure("视频标识无效或与其他墙纸重复。现有资源已保留。")
+        let conflict = Failure(L("catalog.videoConflict"))
         guard ids.insert(Self.categoryID).inserted, ids.insert(Self.subgroup).inserted else { throw conflict }
 
         var media = [Media]()
@@ -205,11 +220,11 @@ struct AerialCatalog: Sendable {
         let cover = Self.prefix + first.id + "/" + Self.subgroup + ".png"
         media.append(Media(source: first.thumbnail, destination: path(for: Self.subgroup, video: false), tag: cover))
         let child: Item = [
-            "id": Self.subgroup, "localizedNameKey": "我的视频", "localizedDescriptionKey": "Drift",
+            "id": Self.subgroup, "localizedNameKey": L("catalog.subgroup"), "localizedDescriptionKey": "Drift",
             "representativeAssetID": first.id, "preferredOrder": 0, "previewImage": cover
         ]
         let group: Item = [
-            "id": Self.categoryID, "localizedNameKey": "Drift · 我的视频", "localizedDescriptionKey": "Drift",
+            "id": Self.categoryID, "localizedNameKey": L("catalog.group"), "localizedDescriptionKey": "Drift",
             "preferredOrder": (categories.compactMap { $0["preferredOrder"] as? Int }.max() ?? 0) + 1,
             "representativeAssetID": first.id, "previewImage": cover, "subcategories": [child]
         ]
@@ -225,7 +240,7 @@ struct AerialCatalog: Sendable {
             setxattr(url.path, key, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW)
         }
         guard result == 0, stringAttribute(url, key) == value else {
-            throw Failure("未能保存航拍缓存标记。请确认主目录所在磁盘支持扩展属性。")
+            throw Failure(L("catalog.cacheTag"))
         }
     }
 
@@ -233,7 +248,7 @@ struct AerialCatalog: Sendable {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular,
               let length = attributes[.size] as? Int, length > 0 else {
-            throw Failure("视频或预览图不可用。请检查资料库中的原文件。")
+            throw Failure(L("catalog.missingMedia"))
         }
         return length
     }
@@ -255,7 +270,7 @@ struct AerialCatalog: Sendable {
 
     private func synchronize(_ items: [Video]) throws -> Bool {
         let fm = FileManager.default
-        let unsafe = Failure("墙纸目录或文件已更改。请重新载入后再试。")
+        let unsafe = Failure(L("catalog.changed"))
         for path in [manifest, videos, previews, recovery] where
             path.standardizedFileURL.path != path.resolvingSymlinksInPath().path {
             throw unsafe
@@ -277,7 +292,7 @@ struct AerialCatalog: Sendable {
             let length = try fileSize(copy.source)
             if fm.fileExists(atPath: destination.path) {
                 guard let previous = retiring[destination] else {
-                    throw Failure("检测到同名的系统资源，已取消操作以保护原文件。")
+                    throw Failure(L("catalog.fileConflict"))
                 }
                 if previous == copy.tag, try fileSize(destination) == length {
                     retiring.removeValue(forKey: destination)
@@ -336,7 +351,7 @@ struct AerialCatalog: Sendable {
                 if let prior { try? prior.write(to: recovery, options: .atomic) }
                 else { try? fm.removeItem(at: recovery) }
             }
-            if rollbackFailed { throw Failure("有文件无法自动恢复，已保留临时副本于 \(stage.path)。") }
+            if rollbackFailed { throw Failure(L("catalog.recoveryPath", stage.path)) }
             throw error
         }
         if items.isEmpty && prior != nil { try? fm.removeItem(at: recovery) }

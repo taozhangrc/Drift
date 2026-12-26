@@ -14,6 +14,11 @@ resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources" dist
 cp Info.plist "$app/Contents/"
 cp LICENSE Assets/DriftTemplate.svg "$resources/"
+for locale in en zh-Hans; do
+  table="$locale.lproj/Localizable.strings"
+  mkdir -p "$resources/$locale.lproj"
+  plutil -convert binary1 -o "$resources/$table" "Resources/$table"
+done
 
 plist() { plutil -extract "$1" raw -o - "$2"; }
 minimum="$(plist LSMinimumSystemVersion Info.plist)"
