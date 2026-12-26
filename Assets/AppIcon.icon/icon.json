@@ -1,0 +1,28 @@
+{
+  "fill": {
+    "automatic-gradient": "extended-srgb:0.89804,0.92941,0.98039,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Crest.svg",
+          "name": "Crest"
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Curl.svg",
+          "name": "Curl"
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

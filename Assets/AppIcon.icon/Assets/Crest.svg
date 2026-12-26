@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs><linearGradient id="pigment" x1="0.12" y1="0.8" x2="0.94" y2="0.24"><stop offset="0" stop-color="#142754"/><stop offset="0.3333333333333333" stop-color="#285BC9"/><stop offset="0.6666666666666666" stop-color="#65B7F0"/><stop offset="1" stop-color="#71EDD0"/></linearGradient></defs>
+<path fill="url(#pigment)" d="M153 535 C281 529 358 465 465 346 C580 218 694 168 826 230 C864 248 866 285 831 305 C734 360 662 461 574 542 C452 655 289 679 165 568 Q153 556 153 535Z"/>
+</svg>
