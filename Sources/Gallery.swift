@@ -402,6 +402,7 @@ private struct Controls: View {
                         Text(L("rotation.every", AppModel.duration(model.rotation.minutes)))
                     }.font(.system(size: 13, weight: .medium)).fixedSize().frame(height: 32).contentShape(Rectangle())
                 }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(.primary).disabled(model.readOnly)
+                    .id(model.language)
                 Divider().frame(height: 20)
                 HStack(spacing: 6) {
                     ToolbarAction(model.rotation.enabled ? L("rotation.pause") : L("rotation.start"),
@@ -486,7 +487,10 @@ private struct Options: View {
                 }.disabled((!model.didBackup && !model.file.published) || model.readOnly)
                 ToolbarAction(L("gallery.wallpaperSettings"), "arrow.up.forward.square", size: 14, text: true) { openWallpapers() }
             }.padding(.leading, -10)
-        }.padding(20).frame(width: L10n.isChinese ? 355 : 380)
+        }
+        // Recreate the native picker items when changing language inside this open popover.
+        .id(model.language)
+        .padding(20).frame(width: L10n.isChinese ? 355 : 380)
     }
     func sources(_ title: String, _ clips: [Clip], _ count: Int) -> some View {
         HStack {
