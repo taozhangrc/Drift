@@ -433,14 +433,6 @@ private struct Controls: View {
 private struct Options: View {
     @ObservedObject var model: AppModel
 
-    private var lockHint: String {
-        switch model.lockMode {
-        case .off: L("lock.offHint")
-        case .onDemand: L("lock.onDemandHint")
-        case .smooth: L("lock.smoothHint")
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -482,26 +474,28 @@ private struct Options: View {
                 Toggle(L("settings.login"), isOn: Binding(get: { model.autoLaunch }, set: model.toggleLogin))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
             }
-            settingRow(L("lock.play"), hint: lockHint) {
+            settingRow(L("lock.play"), hint: model.smoothTransition ? L("lock.smoothHint") : L("lock.offHint")) {
                 if model.lockApprovalNeeded {
                     Button(L("lock.allow")) { model.openLockApproval() }
                         .buttonStyle(.link).controlSize(.small).fixedSize()
                         .help(L("lock.approve")).accessibilityLabel(L("lock.approve"))
                 }
-                Picker(L("lock.play"), selection: Binding(get: { model.lockMode }, set: model.setLockMode)) {
-                    Text(L("lock.off")).tag(LockMode.off)
-                    Text(L("lock.onDemand")).tag(LockMode.onDemand)
-                    Text(L("lock.smooth")).tag(LockMode.smooth)
+                Picker(L("lock.play"), selection: Binding(get: { model.smoothTransition }, set: model.setSmoothTransition)) {
+                    Text(L("lock.off")).tag(false)
+                    Text(L("lock.smooth")).tag(true)
                 }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
             }
-            if model.lockMode == .smooth {
+            if model.smoothTransition {
                 settingRow(L("lock.display"), hint: L("lock.displayHint")) {
-                    Picker(L("lock.display"), selection: Binding(get: { model.lockDisplayMinutes },
-                                                                set: model.setLockDisplayMinutes)) {
-                        Text(L("lock.displaySystem")).tag(0)
-                        Text(AppModel.duration(5)).tag(5)
-                        Text(AppModel.duration(15)).tag(15)
-                        Text(L("lock.displayPower")).tag(-1)
+                    Picker(L("lock.display"), selection: Binding(get: { model.lockDisplayTime },
+                                                                set: model.setLockDisplayTime)) {
+                        ForEach(LockDisplayTime.allCases, id: \.self) { option in
+                            switch option {
+                            case .system: Text(L("lock.displaySystem")).tag(option)
+                            case .acPower: Text(L("lock.displayPower")).tag(option)
+                            default: Text(AppModel.duration(option.rawValue)).tag(option)
+                            }
+                        }
                     }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
                 }
             }

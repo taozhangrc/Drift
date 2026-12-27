@@ -3,8 +3,6 @@ import SwiftUI
 import ServiceManagement
 import UniformTypeIdentifiers
 
-enum LockMode: String, CaseIterable { case off, onDemand, smooth }
-
 enum LibraryTab: String, CaseIterable {
     case all, personal, apple, selected
 
@@ -38,10 +36,10 @@ final class AppModel: ObservableObject {
     @Published var showOptions = false
     @Published var didBackup = false
     @Published var autoLaunch = false
-    @Published private(set) var lockMode: LockMode = .off
     private let desktopService = SMAppService.agent(plistName: "io.github.taozhangrc.Drift.Desktop.plist")
-    @Published private(set) var lockApprovalNeeded = false
-    private let lockService = SMAppService.agent(plistName: "io.github.taozhangrc.Drift.LockPlayback.plist")
+    @Published private var desktopStatus: SMAppService.Status = .notRegistered
+    var lockApprovalNeeded: Bool { desktopStatus == .requiresApproval }
+    var smoothTransition: Bool { desktopStatus == .enabled || lockApprovalNeeded }
     @Published var readOnly = false
     @Published private(set) var language = L10n.language
     var languageChanged: (() -> Void)?
@@ -61,15 +59,6 @@ final class AppModel: ObservableObject {
 
     init(engine: Engine = Engine()) {
         self.engine = engine
-        // Finish an interrupted unlock on next launch, even if the helper was disabled.
-        if engine.wallpaper.hasPendingUnlock, WallpaperSwitch.sessionLocked() == false {
-            do {
-                try engine.wallpaper.transitionForLock(false, libraryRoot: engine.library.root,
-                                                       stillCurrent: { WallpaperSwitch.sessionLocked() == false })
-            } catch WallpaperSwitch.Failure.concurrentChange {
-                // A live helper is already completing this unlock.
-            } catch { problem = error.localizedDescription }
-        }
         reload()
     }
 
@@ -290,63 +279,45 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var lockDisplayMinutes: Int { file.lockDisplayMinutes ?? 0 }
+    var lockDisplayTime: LockDisplayTime { LockDisplayTime(minutes: file.lockDisplayMinutes) }
 
-    func setLockDisplayMinutes(_ minutes: Int) {
-        guard !busy, !readOnly, lockMode == .smooth, [0, 5, 15, -1].contains(minutes) else { return }
+    func setLockDisplayTime(_ value: LockDisplayTime) {
+        guard !busy, !readOnly, smoothTransition, value != lockDisplayTime else { return }
         var updated = file
-        updated.lockDisplayMinutes = minutes == 0 ? nil : minutes
+        updated.lockDisplayMinutes = value == .system ? nil : value.rawValue
         do { try engine.library.save(updated); file = updated }
         catch { problem = error.localizedDescription }
     }
 
-    private func service(for mode: LockMode) -> SMAppService? {
-        switch mode {
-        case .smooth: desktopService
-        case .onDemand: lockService
-        case .off: nil
-        }
-    }
-
-    private func registered(_ service: SMAppService) -> Bool {
-        service.status == .enabled || service.status == .requiresApproval
-    }
-
     private func refreshLockService() {
-        lockMode = registered(desktopService) ? .smooth : registered(lockService) ? .onDemand : .off
-        lockApprovalNeeded = service(for: lockMode)?.status == .requiresApproval
-        // A pending request may be approved outside Drift. Keep the static
-        // wallpaper until the helper can actually display it.
-        guard !readOnly, !lockApprovalNeeded, !locked, !inactiveSession, !asleep,
-              (file.smoothDesktop == true) != (lockMode == .smooth) else { return }
+        desktopStatus = desktopService.status
+        // Approval can change outside Drift. Only hand the photo to a running helper.
+        guard !readOnly, !suspended, (file.smoothDesktop == true) != (desktopStatus == .enabled) else { return }
         do {
-            file = try engine.setSmoothDesktop(file, enabled: lockMode == .smooth, currentID: currentID)
+            file = try engine.setSmoothDesktop(file, enabled: desktopStatus == .enabled, currentID: currentID)
         } catch { problem = L("lock.registrationFailed", error.localizedDescription) }
     }
 
-    func setLockMode(_ mode: LockMode) {
-        guard mode != lockMode, !busy, !readOnly, !locked else { return }
-        let prior = service(for: lockMode)
-        let desired = service(for: mode)
-        let previousSmooth = file.smoothDesktop == true
+    func setSmoothTransition(_ enabled: Bool) {
+        guard enabled != smoothTransition, !busy, !readOnly, !suspended else { return }
         busy = true
         defer { busy = false; reload() }
         do {
-            if let desired, !registered(desired) {
-                do { try desired.register() }
-                catch { if desired.status != .requiresApproval { throw error } }
-                guard registered(desired) else { throw WallpaperSwitch.Failure.reloadFailed }
+            if enabled {
+                do { try desktopService.register() }
+                catch { if desktopService.status != .requiresApproval { throw error } }
+                guard desktopService.status == .enabled || desktopService.status == .requiresApproval else {
+                    throw WallpaperSwitch.Failure.reloadFailed
+                }
             }
-            file = try engine.setSmoothDesktop(file, enabled: mode == .smooth && desired?.status == .enabled,
+            // Restore the native photo before stopping its helper. If unregister
+            // fails, reload reconciles the saved plan with the actual service.
+            file = try engine.setSmoothDesktop(file, enabled: enabled && desktopService.status == .enabled,
                                                currentID: currentID)
-            if let prior, registered(prior) { try prior.unregister() }
+            if !enabled { try desktopService.unregister() }
         } catch {
-            let failure = error
-            if let desired, registered(desired) { try? desired.unregister() }
-            if let restored = try? engine.setSmoothDesktop(file, enabled: previousSmooth, currentID: currentID) {
-                file = restored
-            }
-            problem = L("lock.registrationFailed", failure.localizedDescription)
+            if enabled && desktopService.status == .enabled { try? desktopService.unregister() }
+            problem = L("lock.registrationFailed", error.localizedDescription)
         }
     }
 

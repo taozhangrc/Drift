@@ -93,11 +93,9 @@
 
 "lock.play" = "Lock Screen Video";
 "lock.off" = "Screen Saver Only";
-"lock.onDemand" = "On Demand";
 "lock.smooth" = "Smooth Transition";
 "lock.offHint" = "macOS controls screen saver playback as usual.";
-"lock.onDemandHint" = "A helper runs as needed. Switching may pause briefly.";
-"lock.smoothHint" = "A small background helper shows only images. Drift can quit.";
+"lock.smoothHint" = "A small helper shows your photo. macOS plays the video even after you quit Drift.";
 "lock.display" = "Keep Lock Screen On";
 "lock.displaySystem" = "System Default";
 "lock.displayPower" = "Always on AC Power";

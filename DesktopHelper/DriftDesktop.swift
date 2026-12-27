@@ -35,9 +35,17 @@ final class DriftDesktop: NSObject, NSApplicationDelegate {
         withExtendedLifetime(delegate) { app.run() }
     }
 
+    private static func sessionLocked() -> Bool? {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+              session["kCGSSessionOnConsoleKey"] as? Bool == true,
+              (session["kCGSSessionUserIDKey"] as? NSNumber)?.uint32Value == getuid() else { return nil }
+        return session["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
     func applicationDidFinishLaunching(_ note: Notification) {
-        locked = WallpaperSwitch.sessionLocked() == true
-        active = WallpaperSwitch.sessionLocked() != nil
+        let state = Self.sessionLocked()
+        locked = state == true
+        active = state != nil
         let dc = DistributedNotificationCenter.default()
         for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked",
                      "com.apple.screensaver.didstart", "com.apple.screensaver.didstop"] {
@@ -85,7 +93,7 @@ final class DriftDesktop: NSObject, NSApplicationDelegate {
     }
 
     private func updatePhoto() {
-        guard !suspended, WallpaperSwitch.sessionLocked() == false,
+        guard !suspended, Self.sessionLocked() == false,
               let plan = settings()?.desktop, let id = try? wallpaper.managedLinkedID(),
               let name = plan.image(for: id), let url = DesktopImageStore(root: root).url(name)
         else { backdrop.clear(); return }
@@ -113,7 +121,7 @@ final class DriftDesktop: NSObject, NSApplicationDelegate {
         case NSWorkspace.sessionDidResignActiveNotification: active = false
         case NSWorkspace.sessionDidBecomeActiveNotification:
             active = true
-            locked = WallpaperSwitch.sessionLocked() == true
+            locked = Self.sessionLocked() == true
         default: return
         }
         if !locked || !awake || !active { endDisplayHold() }
@@ -128,10 +136,11 @@ final class DriftDesktop: NSObject, NSApplicationDelegate {
     }
 
     private func beginDisplayHold() {
-        guard locked && awake && active, WallpaperSwitch.sessionLocked() == true,
-              displayAssertion == nil, let minutes = settings()?.lockDisplayMinutes,
-              [5, 15, -1].contains(minutes), (try? wallpaper.managedLinkedID()) != nil else { return }
-        if minutes == -1 {
+        guard locked && awake && active, Self.sessionLocked() == true,
+              displayAssertion == nil, let settings = settings() else { return }
+        let hold = LockDisplayTime(minutes: settings.lockDisplayMinutes)
+        guard let timeout = hold.timeout, (try? wallpaper.managedLinkedID()) != nil else { return }
+        if hold == .acPower {
             guard DriftDesktop.onACPower else { return }
             let context = Unmanaged.passUnretained(self).toOpaque()
             guard let source = IOPSNotificationCreateRunLoopSource({ context in
@@ -146,7 +155,7 @@ final class DriftDesktop: NSObject, NSApplicationDelegate {
         let result = IOPMAssertionCreateWithDescription(
             kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
             "Drift – Lock Screen video" as CFString, nil, nil, nil,
-            TimeInterval(max(0, minutes) * 60), kIOPMAssertionTimeoutActionTurnOff as CFString, &id)
+            timeout, kIOPMAssertionTimeoutActionTurnOff as CFString, &id)
         guard result == kIOReturnSuccess else { endDisplayHold(); return }
         displayAssertion = id
         logger.notice("Display hold requested for lock playback")

@@ -4,7 +4,7 @@
 <p align="center">Use your own videos and Apple Aerials as screen savers with a desktop image of your choice.</p>
 <p align="center"><a href="https://github.com/taozhangrc/Drift/releases/latest">Download for Mac</a> · Apple Silicon · macOS 27 · <a href="LICENSE">GPL-3.0-only</a></p>
 
-Choose one video or rotate through local clips and downloaded Apple Aerials. Keep the default still frame on your desktop or choose a photo or video frame. **Your current video and photo remain available after you quit Drift.** Smooth Transition keeps a lightweight helper running to display the photo.
+Choose one video or rotate through local clips and downloaded Apple Aerials. Keep the default still frame on your desktop or choose a photo or video frame. **Your current video and desktop image stay in place after you quit the main app.**
 
 ## Install
 
@@ -12,7 +12,11 @@ Open the [latest DMG](https://github.com/taozhangrc/Drift/releases/latest) and d
 
 > **First use** — In **System Settings → Wallpaper**, download an Apple Aerial and apply it to all Spaces and displays. Use that same Aerial as your screen saver so the two are linked. Drift relies on the macOS 27 wallpaper catalog and settings format. System updates may affect compatibility.
 
-**Upgrading from an earlier version?** Before replacing Drift, select **Screen Saver Only** or turn off **Play Video on Lock** in older versions. Choose your preferred mode again after the update. If a saved photo is missing, click **Set as Wallpaper** again on the current video. This pauses rotation. Turn it back on if needed.
+**Upgrading to v1.4.0**
+
+1. Before replacing Drift, turn off **Play Video on Lock** or set **Lock Screen Video** to **Screen Saver Only** in the old version. Then quit Drift.
+2. Install and open the new version. In settings at the bottom right, choose **Lock Screen Video → Smooth Transition**. If you see **Allow…**, click it and approve the background item in System Settings. You can then quit the main app.
+3. If your saved desktop image is missing, click **Set as Wallpaper** again on the current video. This pauses rotation. Turn it back on if needed.
 
 ## Use Drift
 
@@ -23,31 +27,28 @@ Drift automatically selects English or Simplified Chinese based on your system l
 3. **Rotation** switches videos every 12 hours by default. Select at least two clips and click the play button in the bottom bar. Alternate between My Videos and Apple Aerials or shuffle everything together. Choose **Set as Wallpaper** to keep a single clip.
 4. **Desktop Image** lets you choose **Per Video** for a different picture with each clip or **One Image** for all clips. Choose a local photo or pause the preview and capture the current frame.
 
-## Wallpaper and screen saver
+## Lock Screen Video
 
-Install Drift in Applications and choose **Lock Screen Video** in the lower-right settings menu. If macOS asks for approval, follow the link to System Settings. You can keep **Open Drift at Login** off.
+Open settings at the bottom right and use **Lock Screen Video** to choose how playback works with a custom desktop image. You can leave **Open Drift at Login** off.
 
-| Mode | On direct lock | After quitting Drift |
+| Mode | When you lock your Mac | After quitting the main app |
 | --- | --- | --- |
-| Screen Saver Only | With a custom photo, macOS shows it until the screen saver starts | No helper |
-| On Demand | Refreshes the wallpaper service to switch to the Aerial. A short pause is possible. | A helper runs briefly on lock and unlock |
-| Smooth Transition | Keeps the Aerial linked. The desktop photo hides on lock and fades in after unlock. | DriftDesktop stays running to display the photo |
+| Screen Saver Only | The image stays visible until macOS starts the Aerial screen saver. | No background helper |
+| Smooth Transition | The image hides to reveal the macOS Aerial player and fades back in after unlock. | The DriftDesktop helper keeps displaying the image. |
 
-**Smooth Transition** uses the macOS Aerial player to loop the video. The desktop helper responds to system events and reloads the photo when the selection or screen size changes. It has no player or periodic refresh. Original images remain untouched. High-depth SDR RGB pictures use a 10-bit display surface.
+In **Smooth Transition**, **Keep Lock Screen On** defaults to **System Default**. You can choose 5 minutes, 15 minutes, or **Always on AC Power**. Keeping the display awake uses extra power. The request ends when you unlock.
 
-**Keep Lock Screen On** follows the system by default. Choose 5 or 15 minutes, or keep the display awake on AC power. The temporary request ends on unlock, session switch or display sleep. After the selected interval macOS decides when to turn off the display. Longer playback uses additional power.
+macOS controls when playback starts and how the screen changes on unlock. Results may vary with separate wallpapers for different displays or Spaces. Drift leaves password requirements, sleep settings, screen saver timers and hot corners unchanged.
 
-Drift leaves password requirements, sleep settings, screen saver timers and hot corners unchanged. It relies on macOS 27 wallpaper settings and notifications. Results may vary with independent displays or Spaces.
+**Turn Off Desktop Image** links the wallpaper and screen saver again and keeps all saved images. **Reset** removes only the image copy for the current video or the shared image.
 
-**Turn Off Desktop Image** links the wallpaper and screen saver again and keeps your saved images. **Reset** removes only the current video’s image copy in Per Video mode or the shared copy in One Image mode.
-
-Closing the window quits Drift unless Rotation is on. During rotation, Drift stays in the menu bar. Press ⌘Q to quit and stop scheduled changes while keeping the current wallpaper and screen saver.
+Drift stays in the menu bar after you close the window only when Rotation is on. Press ⌘Q to quit the main app and stop scheduled changes.
 
 ## Restore and uninstall
 
-Before uninstalling, open settings in the lower-right corner and choose **Restore Original Wallpaper**. This restores your previous selection and removes Drift’s category from Wallpaper settings. Select **Screen Saver Only** and turn off launch at login.
+Before uninstalling, open settings at the bottom right. Choose **Screen Saver Only**, turn off **Open Drift at Login**, then click **Undo Wallpaper and Screen Saver Changes…**. This restores your previous selection and removes Drift’s category from Wallpaper settings.
 
-Restoring keeps your library. To move an imported copy to the Trash, right-click the clip and choose **Remove Copy**. Drift includes no videos. It stores your library, preview audio, desktop images, and recovery records in `~/Library/Application Support/AerialMix/` for compatibility with earlier versions.
+Restoring keeps your library. To move an imported copy to the Trash, right-click the clip and choose **Remove Copy…**. Drift includes no videos. It stores your library, preview audio, desktop images, and recovery records in `~/Library/Application Support/AerialMix/` for compatibility with earlier versions.
 
 ## Build and test
 

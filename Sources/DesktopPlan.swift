@@ -1,3 +1,22 @@
+/// Keep the existing integer values in Library.json. Unknown values must
+/// leave display sleep under system control.
+enum LockDisplayTime: Int, CaseIterable, Sendable {
+    case system = 0, fiveMinutes = 5, fifteenMinutes = 15, acPower = -1
+
+    init(minutes: Int?) {
+        self = minutes.flatMap(Self.init(rawValue:)) ?? .system
+    }
+
+    /// No assertion for system timing. AC mode releases on power changes.
+    var timeout: Double? {
+        switch self {
+        case .system: nil
+        case .acPower: 0
+        case .fiveMinutes, .fifteenMinutes: Double(rawValue * 60)
+        }
+    }
+}
+
 struct DesktopPlan: Codable, Equatable, Sendable {
     enum Mode: String, Codable, Sendable { case system, perVideo, fixed }
     var mode = Mode.system

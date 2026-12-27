@@ -32,19 +32,9 @@ for field in CFBundleIconFile CFBundleIconName; do
   test "$(plist "$field" "$scratch/icons.plist")" = "$(plist "$field" Info.plist)"
 done
 
-helper="$app/Contents/Helpers/DriftLock"
-agent="$app/Contents/Library/LaunchAgents"
-mkdir -p "$(dirname "$helper")" "$agent"
-cp LockHelper/io.github.taozhangrc.Drift.LockPlayback.plist "$agent/"
-plutil -lint "$agent/io.github.taozhangrc.Drift.LockPlayback.plist"
-xcrun swiftc -swift-version 5 -O -whole-module-optimization -parse-as-library \
-  -target "arm64-apple-macosx$minimum" -file-prefix-map "$PWD=." \
-  -module-cache-path "$scratch/modules" -Xlinker -dead_strip \
-  LockHelper/DriftLock.swift Sources/{AerialCatalog,DesktopPlan,Localization,WallpaperSwitch}.swift -o "$helper"
-xcrun strip -x "$helper"
-codesign --force -s - --timestamp=none "$helper"
-
 desktop="$app/Contents/Helpers/DriftDesktop"
+agent="$app/Contents/Library/LaunchAgents"
+mkdir -p "$(dirname "$desktop")" "$agent"
 cp DesktopHelper/io.github.taozhangrc.Drift.Desktop.plist "$agent/"
 plutil -lint "$agent/io.github.taozhangrc.Drift.Desktop.plist"
 xcrun swiftc -swift-version 5 -O -whole-module-optimization -parse-as-library \

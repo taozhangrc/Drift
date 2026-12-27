@@ -128,6 +128,14 @@ enum WallpaperRegression {
     }
 
     static func run(in root: URL) throws {
+        for minutes in [nil, 0, -2, 1, 60, Int.max] as [Int?] {
+            try check(LockDisplayTime(minutes: minutes).timeout == nil)
+        }
+        try check(LockDisplayTime(minutes: 5).timeout == 300)
+        try check(LockDisplayTime(minutes: 15).timeout == 900)
+        try check(LockDisplayTime(minutes: -1) == .acPower && LockDisplayTime.acPower.timeout == 0)
+        print("PASS · display hold durations and system defaults for unknown settings")
+
         let fm = FileManager.default
         let store = root.appendingPathComponent("Store/Index.plist")
         let backups = root.appendingPathComponent("Original")

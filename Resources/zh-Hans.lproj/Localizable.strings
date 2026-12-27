@@ -93,11 +93,9 @@
 
 "lock.play" = "锁屏播放";
 "lock.off" = "仅屏保";
-"lock.onDemand" = "按需切换";
 "lock.smooth" = "流畅过渡";
 "lock.offHint" = "使用 macOS 默认行为，仅在屏保启动时播放视频。";
-"lock.onDemandHint" = "助手仅在锁屏和解锁时运行，切换可能短暂停顿。";
-"lock.smoothHint" = "独立轻量助手在后台仅显示图片，可退出 Drift。";
+"lock.smoothHint" = "轻量助手显示桌面图，锁屏视频由系统播放。可退出 Drift。";
 "lock.display" = "锁屏亮屏时间";
 "lock.displaySystem" = "跟随系统";
 "lock.displayPower" = "接电时持续亮屏";
